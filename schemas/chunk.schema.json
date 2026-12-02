@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oficio-claro.local/schemas/chunk.schema.json",
+  "title": "ChunkDOM",
+  "description": "Unidade de recuperação. A página permanece a unidade obrigatória de citação.",
+  "type": "object",
+  "required": [
+    "chunk_id",
+    "document_id",
+    "municipality",
+    "edition",
+    "publication_date",
+    "page_number",
+    "text",
+    "source_url",
+    "extraction_method"
+  ],
+  "properties": {
+    "chunk_id": {
+      "type": "string",
+      "description": "Identificador único, ex.: dom_3745_p2_c01"
+    },
+    "document_id": { "type": "string" },
+    "municipality": { "type": "string", "const": "Bauru" },
+    "edition": { "type": "integer", "minimum": 1 },
+    "publication_date": { "type": "string", "format": "date" },
+    "page_number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Página no PDF (1-based). Chunks não atravessam páginas na etapa 1."
+    },
+    "text": { "type": "string", "minLength": 1 },
+    "source_url": { "type": "string", "format": "uri" },
+    "extraction_method": {
+      "type": "string",
+      "enum": ["pymupdf", "ocr", "none"]
+    },
+    "act_type": { "type": ["string", "null"] },
+    "act_number": { "type": ["string", "null"] },
+    "department": { "type": ["string", "null"] },
+    "metadata_confidence": {
+      "type": ["string", "null"],
+      "enum": ["high", "medium", "low", null]
+    }
+  },
+  "additionalProperties": false
+}

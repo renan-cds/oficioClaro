@@ -1,0 +1,36 @@
+{
+  "municipality": "Bauru",
+  "portal": "https://www2.bauru.sp.gov.br/",
+  "url_pattern_observed": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/{ano}/{mes}/do_{AAAAMMDD}_{edicao}.pdf",
+  "url_pattern_note": "Padrão observado nos documentos do briefing; não tratar como contrato permanente do portal.",
+  "stage": 1,
+  "documents": [
+    {
+      "document_id": "dom_20230914_3745",
+      "edition": 3745,
+      "publication_date": "2023-09-14",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2023/09/do_20230914_3745.pdf",
+      "expected_page_count": 73,
+      "golden_case": "A",
+      "notes": "Decreto Municipal 17.052/2023 — nomeação CMS — página 2"
+    },
+    {
+      "document_id": "dom_20240203_3800",
+      "edition": 3800,
+      "publication_date": "2024-02-03",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2024/02/do_20240203_3800.pdf",
+      "expected_page_count": 55,
+      "golden_case": "B",
+      "notes": "Portaria GS 87/2024 — Sala de Situação das Arboviroses — página 14"
+    },
+    {
+      "document_id": "dom_20170314_2803",
+      "edition": 2803,
+      "publication_date": "2017-03-14",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2017/03/do_20170314_2803.pdf",
+      "expected_page_count": 20,
+      "golden_case": "C",
+      "notes": "Decreto Municipal 13.355/2017 — Sistema de Negociação Permanente — página 1"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# Ofício Claro — dependências da etapa 1 (custo R$ 0,00)
+# Python >= 3.11 recomendado
+
+# Extração de PDF
+pymupdf==1.25.3
+
+# HTTP
+httpx==0.28.1
+
+# Backend local
+fastapi==0.115.8
+uvicorn[standard]==0.34.0
+pydantic==2.10.6
+
+# Testes
+pytest==8.3.4
+
+# Embeddings locais — adiar até etapa 2
+# sentence-transformers==3.4.1
+# faiss-cpu==1.10.0
+
+# OCR — instalar Tesseract no sistema; pacote Python opcional
+# pytesseract==0.3.13
+# Pillow==11.1.0

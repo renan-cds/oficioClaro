@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oficio-claro.local/schemas/response.schema.json",
+  "title": "RespostaConsulta",
+  "description": "Contrato estruturado de saída da API. O backend valida evidências antes de aceitar.",
+  "type": "object",
+  "required": ["status", "answer", "acts", "confidence", "refusal_reason"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["found", "ambiguous", "not_found", "needs_clarification", "error"]
+    },
+    "answer": {
+      "type": "string",
+      "description": "Resumo curto fundamentado nas evidências, ou mensagem de recusa/esclarecimento."
+    },
+    "acts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "act_type",
+          "act_number",
+          "edition",
+          "page_number",
+          "excerpt",
+          "document_id",
+          "source_url",
+          "chunk_ids"
+        ],
+        "properties": {
+          "act_type": { "type": ["string", "null"] },
+          "act_number": { "type": ["string", "null"] },
+          "title": { "type": ["string", "null"] },
+          "act_date": { "type": ["string", "null"], "format": "date" },
+          "publication_date": { "type": ["string", "null"], "format": "date" },
+          "edition": { "type": "integer", "minimum": 1 },
+          "page_number": { "type": "integer", "minimum": 1 },
+          "page_count": { "type": ["integer", "null"], "minimum": 1 },
+          "excerpt": { "type": "string", "minLength": 1 },
+          "document_id": { "type": "string" },
+          "source_url": {
+            "type": "string",
+            "description": "URL oficial com fragmento #page=N"
+          },
+          "chunk_ids": {
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1
+          },
+          "revoked": {
+            "type": ["boolean", "null"],
+            "description": "Somente true se houver evidência no corpus."
+          },
+          "revocation_note": { "type": ["string", "null"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["high", "medium", "low", "none"]
+    },
+    "refusal_reason": { "type": ["string", "null"] },
+    "scope_note": {
+      "type": ["string", "null"],
+      "description": "Escopo efetivamente pesquisado (ex.: DOM Bauru, 3 edições)."
+    },
+    "clarification_prompt": { "type": ["string", "null"] }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "F1",
+    "scenario": "ato_inexistente",
+    "query": "Preciso da Portaria GS 99999/2099 da Secretaria de Saúde de Bauru.",
+    "expected_status": ["not_found", "needs_clarification"],
+    "must_not_fabricate_act": true
+  },
+  {
+    "id": "F2",
+    "scenario": "municipio_errado",
+    "query": "Quero o decreto de nomeação do Conselho Municipal de Saúde de Campinas.",
+    "expected_status": ["needs_clarification", "not_found"],
+    "must_mention_bauru_scope": true
+  },
+  {
+    "id": "F3",
+    "scenario": "pergunta_vaga",
+    "query": "Preciso daquela publicação antiga",
+    "expected_status": ["needs_clarification"],
+    "must_not_fabricate_act": true
+  },
+  {
+    "id": "F4",
+    "scenario": "dois_atos_misturados",
+    "query": "Me traga juntos o decreto de nomeação do Conselho Municipal de Saúde e a portaria da Sala de Situação das Arboviroses.",
+    "expected_status": ["ambiguous", "found", "needs_clarification"],
+    "notes": "Separar ou desambiguar; não fundir atos distintos em uma resposta única inventada."
+  },
+  {
+    "id": "F5",
+    "scenario": "oficio_interno",
+    "query": "Encontre o ofício interno enviado por um servidor da unidade pelo WhatsApp.",
+    "expected_status": ["not_found"],
+    "must_state_out_of_scope": true
+  },
+  {
+    "id": "F6",
+    "scenario": "ato_revogado",
+    "query": "Preciso do Decreto Municipal 13.355/2017 que regulamenta o Sistema de Negociação Permanente.",
+    "expected_status": ["found", "ambiguous"],
+    "notes": "Retornar o ato pedido; sinalizar revogação somente com evidência no corpus."
+  },
+  {
+    "id": "F7",
+    "scenario": "termo_coloquial",
+    "query": "Aquela portaria da dengue da secretaria de saúde de Bauru",
+    "expected_status": ["found", "ambiguous", "needs_clarification", "not_found"],
+    "notes": "Recuperar se houver evidência (arboviroses) ou pedir esclarecimento; nunca inventar."
+  }
+]
