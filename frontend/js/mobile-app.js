@@ -30,6 +30,7 @@ document.addEventListener("DOMContentLoaded", () => {
     processId: "process-steps-mobile",
     resultsId: "results-mobile",
     recentId: "recent-list-mobile",
+    charCountId: "char-count-mobile",
     onAskScreen: () => show("ask"),
     onProcessScreen: () => show("process"),
     onResultsScreen: () => show("results"),

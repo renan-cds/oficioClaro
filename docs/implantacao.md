@@ -31,6 +31,8 @@ chmod +x scripts/deploy_all.sh
 ./scripts/ia_up.sh
 ```
 
+Ver [hospedagem.md](hospedagem.md) (Brasil + download de PDF) e [frontend-review.md](frontend-review.md) (revisão visual).
+
 ## Modo público (GitHub Pages)
 
 1. Ative **GitHub Pages** (Source: GitHub Actions) no repositório.

@@ -64,10 +64,14 @@
   }
 
   function renderCard(card, opts) {
-    const pdfUrl = card.source_url || "#";
+    const pdfUrl = card.viewer_url || card.download_url || card.source_url || "#";
+    let downloadUrl = card.download_url || pdfUrl;
+    if (downloadUrl.includes("/api/pdf/") && !downloadUrl.includes("download=1")) {
+      downloadUrl = `${downloadUrl.split("?")[0]}?download=1`;
+    }
     const extra =
       opts.layout === "mobile"
-        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}"`
+        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}"`
         : "";
     return `
       <article class="result-card"${extra}>
@@ -79,9 +83,15 @@
         </div>
         <p class="card-snippet">${escapeHtml(card.snippet || "")}</p>
         <p class="card-meta">${editionLabel(card)}</p>
-        <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">
-          ${opts.layout === "mobile" ? "Ver documento" : "Abrir PDF oficial"}
-        </a>
+        <div class="card-actions">
+          <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">
+            ${opts.layout === "mobile" ? "Ver documento" : "Abrir na página"}
+          </a>
+          <a class="card-link secondary" href="${escapeHtml(downloadUrl)}${downloadUrl.includes("?") ? "" : (downloadUrl.includes("/api/pdf/") ? "?download=1" : "")}" target="_blank" rel="noopener noreferrer" download>
+            Baixar PDF
+          </a>
+        </div>
+        ${card.pdf_mirrored === false && card.official_url ? `<p class="hint">PDF ainda não espelhado no servidor — download depende do portal PMB.</p>` : ""}
       </article>
     `;
   }
@@ -159,7 +169,7 @@
     const resultsEl = document.getElementById(opts.resultsId || "results");
     const modePill = document.getElementById(opts.modePillId || "mode-pill");
     const recentEl = document.getElementById(opts.recentId || "recent-list");
-    const charCountEl = document.getElementById("char-count");
+    const charCountEl = document.getElementById(opts.charCountId || "char-count");
     const onProcessScreen = opts.onProcessScreen;
     const onResultsScreen = opts.onResultsScreen;
     const onDetailScreen = opts.onDetailScreen;
@@ -222,7 +232,7 @@
         }
         const title = card.dataset.cardTitle || "Documento";
         const snippet = card.dataset.cardSnippet || "";
-        const url = card.dataset.cardUrl || "#";
+        const url = card.dataset.cardDownload || card.dataset.cardUrl || "#";
         if (detailTitle) detailTitle.textContent = title;
         if (detailBody) {
           detailBody.textContent = snippet;
