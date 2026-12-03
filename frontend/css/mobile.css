@@ -147,6 +147,18 @@
   color: var(--muted);
 }
 
+.pdf-viewer-wrap {
+  margin-bottom: var(--space-sm);
+}
+
+.pdf-viewer {
+  width: 100%;
+  height: min(62vh, 480px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
 .mobile-foot {
   text-align: center;
   font-size: 0.85rem;

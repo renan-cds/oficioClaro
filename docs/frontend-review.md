@@ -4,26 +4,23 @@ O mock em `docs/design/mobile-mock.jpg` é a referência visual. O código atual
 
 ## Problemas já identificados
 
-- Emojis no header (aspecto amador vs. mock 3D).
-- Desktop e mobile com tokens incompletos (sombra, raio, hierarquia tipográfica).
-- Modo GitHub Pages: sem API → PDF e busca “estranhas”.
-- `id="char-count"` duplicado no mobile (contador pode falhar).
-- Tela “Consulta” mobile sem viewer PDF embutido (só trecho texto).
+- Modo GitHub Pages: sem API → PDF e busca limitadas (esperado).
+- Pixel-perfect vs. mock 3D ainda pendente (hero/ilustração).
 
 ## Fase 1 — Consistência visual (1 PR)
 
-- [ ] Logo “OC” em SVG/CSS (sem emoji).
-- [ ] Design tokens únicos em `css/tokens.css` (cor, raio, sombra, espaçamento).
-- [ ] Tipografia só **Plus Jakarta Sans**; remover Fraunces residual.
-- [ ] Botões primário/secundário iguais ao mock (roxo, largura total no mobile).
-- [ ] Cards de resultado: título, chips, trecho, ações alinhados ao frame 4 do mock.
+- [x] Logo “OC” em CSS (sem emoji).
+- [x] Design tokens em `css/tokens.css`.
+- [x] Tipografia só **Plus Jakarta Sans**.
+- [x] Botões primário + secundário; cards com ações.
+- [ ] Ajuste fino pixel-perfect contra mock (hero 3D).
 
 ## Fase 2 — Fluxo mobile (1 PR)
 
-- [ ] Telas 1–5 com transição e estado vazio/erro.
-- [ ] Buscas recentes com confirmação ao tocar.
-- [ ] Processamento: checklist + ícone (não só lista).
-- [ ] Consulta: iframe PDF quando `pdf_mirrored === true`, senão aviso + link portal.
+- [x] Estado vazio em `not_found`.
+- [x] Buscas recentes com confirmação (mobile).
+- [x] Processamento com marcação de etapa concluída (✓).
+- [x] Consulta: iframe PDF quando espelhado; aviso quando não.
 
 ## Fase 3 — Desktop (1 PR)
 

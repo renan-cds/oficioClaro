@@ -10,18 +10,19 @@
       href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/styles.css" />
     <link rel="stylesheet" href="css/mobile.css" />
   </head>
   <body data-screen="home">
     <div class="phone-frame">
       <header class="app-header mobile-header">
-        <button type="button" class="icon-btn" data-back="home" aria-label="Voltar">☰</button>
+        <button type="button" class="icon-btn" data-back="home" aria-label="Voltar"><span class="icon-label">≡</span></button>
         <div class="brand-lockup">
           <span class="brand-mark logo-oc">OC</span>
           <span class="brand-name">Ofício Claro</span>
         </div>
-        <a class="icon-btn" href="/" title="Desktop">ⓘ</a>
+        <a class="icon-btn" href="/" title="Desktop"><span class="icon-label">Web</span></a>
       </header>
 
       <section id="screen-home" class="mobile-screen">
@@ -87,7 +88,11 @@
           <button type="button" data-detail-tab="resumo">Resumo com IA</button>
         </div>
         <div id="detail-pane-documento" class="detail-pane">
+          <div id="detail-pdf-wrap" class="pdf-viewer-wrap" hidden>
+            <iframe id="detail-pdf-frame" class="pdf-viewer" title="Visualização do PDF"></iframe>
+          </div>
           <div id="detail-body" class="doc-preview"></div>
+          <p id="detail-pdf-hint" class="hint" hidden></p>
         </div>
         <div id="detail-pane-resumo" class="detail-pane hidden">
           <p id="detail-summary" class="doc-preview muted"></p>

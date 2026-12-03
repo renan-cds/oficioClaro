@@ -1,0 +1,17 @@
+[Unit]
+Description=Ofício Claro API (FastAPI)
+After=network.target
+
+[Service]
+Type=simple
+User=oficio
+Group=oficio
+WorkingDirectory=/opt/oficioClaro
+Environment=PYTHONUNBUFFERED=1
+Environment=OFICIO_CLARO_AUTO_LLM=0
+ExecStart=/opt/oficioClaro/.venv/bin/uvicorn backend.api.main:app --host 127.0.0.1 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

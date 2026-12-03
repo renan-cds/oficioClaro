@@ -69,9 +69,12 @@
     if (downloadUrl.includes("/api/pdf/") && !downloadUrl.includes("download=1")) {
       downloadUrl = `${downloadUrl.split("?")[0]}?download=1`;
     }
+    const mirrored =
+      card.pdf_mirrored === true || (card.pdf_mirrored === undefined && pdfUrl.includes("/api/pdf/"));
+    const viewer = card.viewer_url || pdfUrl;
     const extra =
       opts.layout === "mobile"
-        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}"`
+        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}" data-card-mirrored="${mirrored ? "1" : "0"}"`
         : "";
     return `
       <article class="result-card"${extra}>
@@ -107,6 +110,11 @@
         <p class="summary-text">${escapeHtml(payload.answer || "")}</p>
       </article>`,
     ];
+    if (!count && status === "not_found") {
+      blocks.push(
+        '<p class="state-empty">Nenhum ato localizado. Refine tipo, número ou assunto.</p>'
+      );
+    }
     if (cards.length) {
       for (const card of cards) {
         blocks.push(renderCard(card, opts));
@@ -133,7 +141,7 @@
     return blocks.join("");
   }
 
-  function paintRecentList(container, queryInput, charCountEl) {
+  function paintRecentList(container, queryInput, charCountEl, layout) {
     if (!container) return;
     const items = loadRecent();
     if (!items.length) {
@@ -150,7 +158,11 @@
     container.querySelectorAll(".recent-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!queryInput) return;
-        queryInput.value = btn.dataset.query || "";
+        const q = btn.dataset.query || "";
+        if (layout === "mobile" && !window.confirm(`Buscar novamente?\n\n${q}`)) {
+          return;
+        }
+        queryInput.value = q;
         if (charCountEl) charCountEl.textContent = String(queryInput.value.length);
       });
     });
@@ -176,8 +188,11 @@
     const detailTitle = document.getElementById("detail-title");
     const detailBody = document.getElementById("detail-body");
     const detailSummary = document.getElementById("detail-summary");
+    const detailPdfWrap = document.getElementById("detail-pdf-wrap");
+    const detailPdfFrame = document.getElementById("detail-pdf-frame");
+    const detailPdfHint = document.getElementById("detail-pdf-hint");
 
-    paintRecentList(recentEl, queryInput, charCountEl);
+    paintRecentList(recentEl, queryInput, charCountEl, layout);
 
     if (queryInput && charCountEl) {
       const updateCount = () => {
@@ -232,17 +247,41 @@
         }
         const title = card.dataset.cardTitle || "Documento";
         const snippet = card.dataset.cardSnippet || "";
-        const url = card.dataset.cardDownload || card.dataset.cardUrl || "#";
+        const downloadUrl = card.dataset.cardDownload || card.dataset.cardUrl || "#";
+        const viewerUrl = card.dataset.cardViewer || downloadUrl;
+        const mirrored = card.dataset.cardMirrored === "1";
+        const apiPdf =
+          mirrored && viewerUrl.includes("/api/pdf/") && !viewerUrl.includes("download=1");
         if (detailTitle) detailTitle.textContent = title;
         if (detailBody) {
           detailBody.textContent = snippet;
-          detailBody.dataset.pdfUrl = url;
+          detailBody.hidden = Boolean(apiPdf && snippet);
+          detailBody.dataset.pdfUrl = downloadUrl;
+        }
+        if (detailPdfWrap && detailPdfFrame) {
+          if (apiPdf) {
+            detailPdfWrap.hidden = false;
+            detailPdfFrame.src = viewerUrl.split("#")[0];
+            if (detailPdfHint) {
+              detailPdfHint.hidden = true;
+              detailPdfHint.textContent = "";
+            }
+          } else {
+            detailPdfWrap.hidden = true;
+            detailPdfFrame.removeAttribute("src");
+            if (detailPdfHint) {
+              detailPdfHint.hidden = false;
+              detailPdfHint.textContent =
+                "PDF não espelhado neste servidor — use Baixar PDF (portal PMB) ou rode o harvest na VPS.";
+            }
+          }
         }
         if (detailSummary) {
           detailSummary.textContent =
+            snippet ||
             "Resumo gerado a partir do trecho localizado no DOM. Ative use_llm na API para texto mais elaborado.";
         }
-        onDetailScreen({ title, snippet, url });
+        onDetailScreen({ title, snippet, url: downloadUrl });
       });
     }
 
@@ -304,7 +343,7 @@
           use_llm: false,
         });
         saveRecent(query);
-        paintRecentList(recentEl, queryInput, charCountEl);
+        paintRecentList(recentEl, queryInput, charCountEl, layout);
         await progress;
         renderProcessSteps(3);
         await sleep(60);
