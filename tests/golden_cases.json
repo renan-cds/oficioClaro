@@ -1,0 +1,57 @@
+[
+  {
+    "id": "A",
+    "name": "nomeacao_conselho_municipal_saude",
+    "query": "Preciso do decreto de nomeação dos membros do Conselho Municipal de Saúde publicado no Diário Oficial para confirmar a data da posse e o início do exercício.",
+    "expected": {
+      "act_type": "Decreto Municipal",
+      "act_number": "17.052/2023",
+      "title": "Nomeia membros do Conselho Municipal de Saúde, gestão 2023/2025",
+      "act_date": "2023-09-13",
+      "publication_date": "2023-09-14",
+      "edition": 3745,
+      "page_number": 2,
+      "page_count": 73,
+      "document_id": "dom_20230914_3745",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2023/09/do_20230914_3745.pdf"
+    },
+    "must_match_terms": ["Conselho Municipal de Saúde", "17.052"]
+  },
+  {
+    "id": "B",
+    "name": "portaria_sala_situacao_arboviroses",
+    "query": "Preciso da Portaria GS da Secretaria de Saúde que instituiu a Sala de Situação das Arboviroses para atualizar o cadastro dos representantes da comissão na unidade.",
+    "expected": {
+      "act_type": "Portaria GS",
+      "act_number": "87/2024",
+      "title": "Constitui a Sala de Situação das Arboviroses no âmbito da Secretaria Municipal de Saúde de Bauru",
+      "act_date": "2024-02-02",
+      "publication_date": "2024-02-03",
+      "edition": 3800,
+      "page_number": 14,
+      "page_count": 55,
+      "document_id": "dom_20240203_3800",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2024/02/do_20240203_3800.pdf"
+    },
+    "must_match_terms": ["Arboviroses", "87"]
+  },
+  {
+    "id": "C",
+    "name": "decreto_sistema_negociacao_permanente",
+    "query": "Recebi um ofício da saúde citando o decreto que regulamenta o Sistema de Negociação Permanente e a Mesa Setorial. Preciso do texto oficial para responder.",
+    "expected": {
+      "act_type": "Decreto Municipal",
+      "act_number": "13.355/2017",
+      "title": "Regulamenta o Sistema de Negociação Permanente, base da Mesa Setorial da Saúde",
+      "act_date": "2017-03-13",
+      "publication_date": "2017-03-14",
+      "edition": 2803,
+      "page_number": 1,
+      "page_count": 20,
+      "document_id": "dom_20170314_2803",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2017/03/do_20170314_2803.pdf",
+      "revoked_note": "Revogado posteriormente pelo Decreto 16.742/2023 somente se a informação estiver no corpus."
+    },
+    "must_match_terms": ["Negociação Permanente", "13.355"]
+  }
+]

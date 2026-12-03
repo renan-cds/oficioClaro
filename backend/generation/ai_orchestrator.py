@@ -1,0 +1,100 @@
+"""Orquestração IA: retrieval + LLM local + validação (sem inventar fatos)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+_YEAR_RE = re.compile(r"\b(19|20)\d{2}\b")
+_NUMBER_ACT_RE = re.compile(r"\d+[.\d]*/\d{4}")
+
+
+def _polish_is_safe(draft: dict[str, Any], polished: str) -> bool:
+    """Rejeita reescrita que introduz anos ou números de ato novos."""
+    base_answer = (draft.get("answer") or "").strip()
+    polished = polished.strip()
+    if not polished or len(polished) > max(420, len(base_answer) * 2):
+        return False
+    if re.search(r"^\s*\d+\.", polished, re.MULTILINE):
+        return False
+    blob = base_answer + " ".join(
+        f"{a.get('act_number') or ''} {a.get('publication_date') or ''}"
+        for a in (draft.get("acts") or [])
+    )
+    for match in _YEAR_RE.finditer(polished):
+        if match.group(0) not in blob:
+            return False
+    for match in _NUMBER_ACT_RE.finditer(polished):
+        if match.group(0) not in blob:
+            return False
+    return True
+
+from backend.generation.deterministic import build_deterministic_response
+from backend.generation.llm import (
+    LLMUnavailableError,
+    generate_with_ollama,
+    llm_structured_response_sane,
+    ollama_available,
+    polish_answer_with_ollama,
+)
+from backend.generation.response_validator import validate_response
+from backend.retrieval.hybrid_search import search_hybrid
+
+
+def generate_search_response(
+    question: str,
+    *,
+    limit: int = 10,
+    force_llm: bool | None = None,
+    **filters: Any,
+) -> dict[str, Any]:
+    evidences = search_hybrid(question, limit=limit, **filters)
+    use_llm = force_llm
+    if use_llm is None:
+        use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
+
+    base = build_deterministic_response(question, evidences)
+    mode = "deterministic"
+    raw = base
+
+    if use_llm and ollama_available():
+        try:
+            structured = generate_with_ollama(question, evidences)
+            if llm_structured_response_sane(structured):
+                trial = validate_response(structured)
+                has_acts = bool(trial.get("acts"))
+                st = trial.get("status")
+                if st in {"found", "ambiguous"} and has_acts:
+                    raw = structured
+                    mode = "ollama"
+                elif st in {"not_found", "needs_clarification", "error"} and not (
+                    base.get("status") in {"found", "ambiguous"} and base.get("acts")
+                ):
+                    raw = structured
+                    mode = "ollama"
+            if mode == "deterministic":
+                polished = polish_answer_with_ollama(question, base)
+                if polished and _polish_is_safe(base, polished):
+                    raw = {**base, "answer": polished}
+                    mode = "ollama"
+        except (LLMUnavailableError, json.JSONDecodeError, KeyError, TypeError):
+            pass
+        except Exception:  # noqa: BLE001
+            pass
+
+    validated = validate_response(raw)
+    validated["mode"] = mode
+    validated["evidences_preview"] = [
+        {
+            "chunk_id": item.get("chunk_id"),
+            "document_id": item.get("document_id"),
+            "edition": item.get("edition"),
+            "edition_label": item.get("edition_label"),
+            "page_number": item.get("page_number"),
+            "score": item.get("score"),
+        }
+        for item in evidences[:5]
+    ]
+    return validated

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oficio-claro.local/schemas/page.schema.json",
+  "title": "PaginaDOM",
+  "description": "Página extraída de uma edição do DOM. page_number inicia em 1 (visualizador PDF).",
+  "type": "object",
+  "required": [
+    "page_number",
+    "text",
+    "extraction_method",
+    "ocr_required"
+  ],
+  "properties": {
+    "page_number": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Número de página do visualizador PDF (1-based)."
+    },
+    "text": {
+      "type": "string",
+      "description": "Texto extraído. Pode ser vazio se a página não tiver texto utilizável."
+    },
+    "char_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "extraction_method": {
+      "type": "string",
+      "enum": ["pymupdf", "ocr", "none"]
+    },
+    "ocr_required": {
+      "type": "boolean"
+    },
+    "ocr_review_needed": {
+      "type": "boolean",
+      "default": false
+    },
+    "quality_flags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "empty",
+          "low_chars",
+          "replacement_chars",
+          "fragmented",
+          "duplicate_suspect"
+        ]
+      },
+      "default": []
+    }
+  },
+  "additionalProperties": false
+}
