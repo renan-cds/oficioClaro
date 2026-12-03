@@ -31,6 +31,7 @@ def ingest_text_file(
     *,
     document_id: str | None = None,
     source_url: str | None = None,
+    overwrite: bool = False,
 ) -> dict[str, Any]:
     body = path.read_text(encoding="utf-8", errors="replace")
     name = path.stem
@@ -86,6 +87,18 @@ def ingest_text_file(
     }
     EXTRACTED_DIR.mkdir(parents=True, exist_ok=True)
     out = EXTRACTED_DIR / f"{document_id}.json"
+    if out.exists() and not overwrite:
+        existing = json.loads(out.read_text(encoding="utf-8"))
+        prior_method = (existing.get("pages") or [{}])[0].get("extraction_method")
+        if prior_method not in (None, "web_text_fetch") and existing.get("page_count", 0) > len(
+            pages
+        ):
+            return {
+                "document_id": document_id,
+                "status": "skipped",
+                "reason": "extração PDF oficial já presente",
+                "output": str(out),
+            }
     out.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return {"document_id": document_id, "status": "ingested", "pages": len(pages), "output": str(out)}
 

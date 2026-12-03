@@ -43,6 +43,8 @@ data/index/**
 !data/index/.gitkeep
 data/catalog/dom_inventory.json
 data/catalog/html/**
+data/catalog/fetched_text/**
+!data/catalog/fetched_text/.gitkeep
 data/sources_merged.json
 *.db
 *.sqlite

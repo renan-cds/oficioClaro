@@ -125,6 +125,14 @@ chmod +x scripts/deploy_all.sh
 Gera índice estático em `frontend/data/` (GitHub Pages), roda `run_eval.py` e
 opcionalmente etapa 2 com `OFICIO_CLARO_STAGE2=1`. Ver [implantacao.md](docs/implantacao.md).
 
+## 100% autônomo na VM (sem seu PC)
+
+O agente pode indexar o portal via **WebFetch** (texto) + PDFs que você anexar. Ver [docs/autonomous_vm.md](docs/autonomous_vm.md).
+
+```bash
+./scripts/autonomous_vm.sh   # ou ./scripts/ia_up.sh
+```
+
 ## Coleta em massa (corpus histórico)
 
 Veja [docs/harvest.md](docs/harvest.md). Resumo:
