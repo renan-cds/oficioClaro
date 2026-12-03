@@ -5,7 +5,25 @@ from __future__ import annotations
 import re
 from typing import Any
 
+YEAR_IN_TEXT = re.compile(r"(?:DE\s+)?\d{1,2}\s+DE\s+\w+\s+DE\s+(?:2\.)?(\d{4})", re.IGNORECASE)
+
+
+def _with_year(number: str, text: str, fallback_year: str | None) -> str:
+    if "/" in number:
+        return number
+    match = YEAR_IN_TEXT.search(text)
+    year = match.group(1) if match else (fallback_year or "").split("-", 1)[0]
+    return f"{number}/{year}" if year else number
+
+
 ACT_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "Decreto Municipal",
+        re.compile(
+            r"DECRETO\s+N[ºo°\.\s]*([\d\.]+)",
+            re.IGNORECASE,
+        ),
+    ),
     (
         "Decreto Municipal",
         re.compile(
@@ -69,9 +87,11 @@ def enrich_chunk_metadata(chunk: dict[str, Any]) -> dict[str, Any]:
         }
 
     primary = detections[0]
+    pub = chunk.get("publication_date")
+    number = _with_year(primary["act_number"], chunk["text"], pub)
     return {
         **chunk,
         "act_type": primary["act_type"],
-        "act_number": primary["act_number"],
+        "act_number": number,
         "metadata_confidence": primary["metadata_confidence"],
     }

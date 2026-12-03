@@ -57,7 +57,14 @@ Gera também `data/processed/quality_report.json` (aceite automático nos
 casos-ouro) e `docs/discovery.md` (um GET na listagem do portal, sem baixar
 histórico). Use `--skip-discovery` no CI.
 
-Se o portal oficial estiver inacessível, fixtures **só para CI/dev**:
+Se o portal oficial estiver inacessível, importe os PDFs que você já baixou:
+
+```bash
+python scripts/import_official_pdfs.py /caminho/do_*.pdf ...
+python scripts/run_pipeline.py --skip-download
+```
+
+Fixtures **só para CI/dev**:
 
 ```bash
 python scripts/run_pipeline.py --use-fixtures --skip-discovery

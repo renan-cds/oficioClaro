@@ -41,11 +41,20 @@ Para forçar estático localmente: `http://127.0.0.1:8000/?static=1` (com índic
 
 ## Aceite oficial da etapa 1
 
-`acceptance: true` só com PDFs **oficiais** baixados (não fixtures). Na rede
-que alcança `www2.bauru.sp.gov.br`:
+`acceptance: true` só com PDFs **oficiais** (não fixtures).
+
+**Download pelo portal** (rede que alcança `www2.bauru.sp.gov.br`):
 
 ```bash
 python scripts/run_pipeline.py
+python scripts/run_eval.py
+```
+
+**PDFs já obtidos manualmente** (3 casos-ouro):
+
+```bash
+python scripts/import_official_pdfs.py caminho/do_20170314*.pdf caminho/do_20230914*.pdf caminho/do_20240203*.pdf
+python scripts/run_pipeline.py --skip-download --skip-discovery
 python scripts/run_eval.py
 ```
 

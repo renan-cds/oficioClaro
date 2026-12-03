@@ -136,8 +136,12 @@ def build_deterministic_response(
     if explicit_numbers:
         evidence_blob = " ".join(
             f"{item.get('act_number') or ''} {item.get('text') or ''}" for item in evidences
-        )
-        if not any(number in evidence_blob for number in explicit_numbers):
+        ).lower()
+        stems = {number.split("/")[0].lower() for number in explicit_numbers}
+        if not any(
+            number.lower() in evidence_blob or stem in evidence_blob
+            for number, stem in zip(explicit_numbers, stems, strict=True)
+        ):
             requested = ", ".join(sorted(explicit_numbers))
             return {
                 "status": "not_found",

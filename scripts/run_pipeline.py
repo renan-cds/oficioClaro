@@ -27,12 +27,18 @@ def run(
     use_fixtures: bool = False,
     skip_discovery: bool = False,
     demo_static_export: bool = False,
+    skip_download: bool = False,
 ) -> dict:
     steps: dict = {}
     golden_failed = False
     any_failed = False
 
-    if use_fixtures:
+    if skip_download:
+        manifest = load_manifest(RAW_DIR)
+        manifest.pop("fixture_mode", None)
+        save_manifest(manifest, RAW_DIR)
+        steps["download"] = {"status": "skipped", "fixture_mode": False}
+    elif use_fixtures:
         from scripts.make_dev_fixtures import main as make_fixtures
 
         make_fixtures()
@@ -111,12 +117,20 @@ def main() -> None:
         action="store_true",
         help="Exporta frontend/data mesmo sem acceptance (Pages).",
     )
+    parser.add_argument(
+        "--skip-download",
+        action="store_true",
+        help="Usa PDFs já em data/raw/ (ex.: import_official_pdfs.py).",
+    )
     args = parser.parse_args()
+    if args.skip_download and args.use_fixtures:
+        raise SystemExit("Use apenas um de: --skip-download ou --use-fixtures")
     result = run(
         force_download=args.force_download,
         use_fixtures=args.use_fixtures,
         skip_discovery=args.skip_discovery,
         demo_static_export=args.demo_static_export,
+        skip_download=args.skip_download,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result["status"] == "incomplete":

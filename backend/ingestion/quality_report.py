@@ -21,6 +21,12 @@ def build_quality_report(*, extracted_dir: Path | None = None) -> dict[str, Any]
     extracted = extracted_dir or EXTRACTED_DIR
     manifest = load_manifest(RAW_DIR)
     fixture_mode = bool(manifest.get("fixture_mode"))
+    golden_manifest = {
+        doc_id: record
+        for doc_id, record in manifest.get("documents", {}).items()
+        if isinstance(record, dict)
+        and record.get("status") in {"downloaded", "imported", "skipped"}
+    }
 
     indexed_ids: list[str] = []
     for source in load_sources():
@@ -83,7 +89,7 @@ def build_quality_report(*, extracted_dir: Path | None = None) -> dict[str, Any]
     ]
 
     for source in load_sources():
-        if source.is_golden and source.document_id not in manifest.get("documents", {}):
+        if source.is_golden and source.document_id not in golden_manifest:
             all_ok = False
 
     acceptance = all_ok and not fixture_mode and len(golden_checks) == 3 and all(
