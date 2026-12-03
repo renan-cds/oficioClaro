@@ -130,7 +130,12 @@ def download_catalog(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Harvest DOM Bauru — listagens mensais.")
-    parser.add_argument("--from-year", type=int, default=datetime.now().year - 2)
+    parser.add_argument(
+        "--from-year",
+        type=int,
+        default=2017,
+        help="Escopo mínimo Ofício Claro (cobre caso ouro C e DO digital atual).",
+    )
     parser.add_argument("--to-year", type=int, default=datetime.now().year)
     parser.add_argument("--discover", action="store_true", help="Varre listagens mês a mês.")
     parser.add_argument("--download", action="store_true", help="Baixa PDFs do catálogo.")

@@ -48,9 +48,10 @@ def generate_search_response(
     *,
     limit: int = 10,
     force_llm: bool | None = None,
+    fast_search: bool = False,
     **filters: Any,
 ) -> dict[str, Any]:
-    evidences = search_hybrid(question, limit=limit, **filters)
+    evidences = search_hybrid(question, limit=limit, fast_search=fast_search, **filters)
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"

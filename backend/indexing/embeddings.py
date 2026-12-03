@@ -14,6 +14,9 @@ MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
 VECTOR_PATH = INDEX_DIR / "chunk_vectors.npz"
 META_PATH = INDEX_DIR / "chunk_vectors.meta.json"
 
+_MODEL: Any = None
+_VECTOR_ARCHIVE: tuple[list[str], Any] | None = None
+
 
 def _quality_acceptance() -> bool:
     report_path = PROCESSED_DIR / "quality_report.json"
@@ -32,13 +35,41 @@ def hybrid_search_enabled() -> bool:
 
 
 def _load_model():
+    global _MODEL
+    if _MODEL is not None:
+        return _MODEL
     try:
         from sentence_transformers import SentenceTransformer
     except ImportError as exc:
         raise RuntimeError(
             "sentence-transformers não instalado. Use requirements-embeddings.txt"
         ) from exc
-    return SentenceTransformer(MODEL_NAME)
+    _MODEL = SentenceTransformer(MODEL_NAME)
+    return _MODEL
+
+
+def _load_vector_archive() -> tuple[list[str], Any]:
+    global _VECTOR_ARCHIVE
+    if _VECTOR_ARCHIVE is not None:
+        return _VECTOR_ARCHIVE
+    import numpy as np
+
+    if not VECTOR_PATH.exists():
+        build_vector_index()
+    archive = np.load(VECTOR_PATH, allow_pickle=True)
+    _VECTOR_ARCHIVE = (archive["ids"].tolist(), archive["vectors"])
+    return _VECTOR_ARCHIVE
+
+
+def warmup_embedding_index() -> dict[str, Any]:
+    """Pré-carrega modelo e matriz de vetores (startup da API)."""
+    if not hybrid_search_enabled():
+        return {"status": "skipped", "reason": "stage2_disabled"}
+    if not VECTOR_PATH.exists():
+        return build_vector_index()
+    _load_model()
+    ids, vectors = _load_vector_archive()
+    return {"status": "warm", "chunks": len(ids), "dim": int(vectors.shape[1])}
 
 
 def build_vector_index(*, force: bool = False) -> dict[str, Any]:
@@ -80,40 +111,43 @@ def search_vector_embeddings(
     if not hybrid_search_enabled():
         raise RuntimeError("Busca vetorial desabilitada.")
 
-    if not VECTOR_PATH.exists():
-        build_vector_index()
-
-    import numpy as np
-
-    archive = np.load(VECTOR_PATH, allow_pickle=True)
-    ids = archive["ids"].tolist()
-    vectors = archive["vectors"]
+    ids, vectors = _load_vector_archive()
     model = _load_model()
     query_vec = model.encode([question], normalize_embeddings=True)[0]
 
     scores = vectors @ query_vec
-    top_idx = np.argsort(scores)[::-1][: limit * 3]
+    top_idx = np.argsort(scores)[::-1][: limit * 4]
+
+    chunk_order: list[tuple[str, float]] = []
+    for idx in top_idx:
+        chunk_id = str(ids[int(idx)])
+        chunk_order.append((chunk_id, float(scores[int(idx)])))
+    if not chunk_order:
+        return []
 
     conn = connect(db_path())
     try:
+        placeholders = ",".join("?" * len(chunk_order))
+        chunk_ids = [cid for cid, _ in chunk_order]
+        rows = conn.execute(
+            f"""
+            SELECT c.*, d.page_count
+            FROM chunks c
+            JOIN documents d ON d.document_id = c.document_id
+            WHERE c.chunk_id IN ({placeholders})
+            """,
+            chunk_ids,
+        ).fetchall()
+        by_id = {row["chunk_id"]: dict(row) for row in rows}
         results: list[dict[str, Any]] = []
-        for idx in top_idx:
-            chunk_id = ids[int(idx)]
-            row = conn.execute(
-                """
-                SELECT c.*, d.page_count
-                FROM chunks c
-                JOIN documents d ON d.document_id = c.document_id
-                WHERE c.chunk_id = ?
-                """,
-                (chunk_id,),
-            ).fetchone()
+        for chunk_id, score in chunk_order:
+            row = by_id.get(chunk_id)
             if row is None:
                 continue
-            if municipality and row["municipality"] != municipality:
+            if municipality and row.get("municipality") != municipality:
                 continue
             item = dict(row)
-            item["score"] = float(scores[int(idx)])
+            item["score"] = score
             item["pdf_url"] = f"{item['source_url']}#page={item['page_number']}"
             results.append(item)
             if len(results) >= limit:

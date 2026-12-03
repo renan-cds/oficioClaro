@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 def _stage2_available() -> bool:
@@ -19,6 +20,7 @@ def search_hybrid(
     question: str,
     *,
     limit: int = 10,
+    fast_search: bool | None = None,
     **filters: Any,
 ) -> list[dict[str, Any]]:
     """
@@ -26,6 +28,10 @@ def search_hybrid(
     Quando a etapa 2 estiver habilitada, combina com vetores (RRF).
     """
     lexical = filter_by_score_gap(search_lexical(question, limit=limit, **filters))
+    if fast_search is None:
+        fast_search = os.getenv("OFICIO_CLARO_FAST_SEARCH", "0") == "1"
+    if fast_search:
+        return lexical
     if _stage2_available():
         try:
             from backend.indexing.embeddings import search_vector_embeddings
