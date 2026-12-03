@@ -22,9 +22,18 @@ else
   ollama pull "$OFICIO_CLARO_OLLAMA_MODEL" || ollama pull tinyllama || true
 fi
 
-if ! python scripts/run_pipeline.py --skip-discovery 2>/dev/null; then
-  echo "Download oficial falhou ou aceite pendente; usando fixtures para demonstração local."
-  python scripts/run_pipeline.py --use-fixtures --skip-discovery
+if compgen -G "/home/ubuntu/.cursor/projects/workspace/uploads/do-*.pdf" >/dev/null 2>&1; then
+  python scripts/import_official_pdfs.py /home/ubuntu/.cursor/projects/workspace/uploads/do-*.pdf || true
+fi
+
+if ! python scripts/run_pipeline.py --skip-download --skip-discovery 2>/dev/null; then
+  if compgen -G "data/catalog/fetched_text/*.txt" >/dev/null; then
+    python -c "from backend.ingestion.web_text_ingest import ingest_all_fetched; ingest_all_fetched()"
+    python scripts/run_pipeline.py --skip-download --skip-discovery || true
+  else
+    echo "Download oficial falhou; usando fixtures para demonstração."
+    python scripts/run_pipeline.py --use-fixtures --skip-discovery
+  fi
 fi
 
 export OFICIO_CLARO_AUTO_LLM=1
