@@ -34,6 +34,7 @@ Thumbs.db
 # Dados locais pesados (PDFs, índices, caches)
 data/raw/**
 !data/raw/.gitkeep
+data/raw/failures.json
 data/extracted/**
 !data/extracted/.gitkeep
 data/processed/**

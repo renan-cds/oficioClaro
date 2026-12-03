@@ -54,10 +54,17 @@ def validate_act(
         if document is None:
             raise ValidationError(f"document_id inexistente: {document_id}")
 
-        edition = act.get("edition")
-        if edition != document["edition"]:
+        doc_edition = document["edition"]
+        act_edition = act.get("edition")
+        if act_edition is not None and act_edition != doc_edition:
             raise ValidationError(
-                f"edição {edition} não corresponde ao documento {document_id}"
+                f"edição {act_edition} não corresponde ao documento {document_id}"
+            )
+        act_label = act.get("edition_label")
+        doc_label = document["edition_label"]
+        if act_label and act_label != doc_label:
+            raise ValidationError(
+                f"edition_label {act_label} não corresponde ao documento {document_id}"
             )
 
         page_number = act.get("page_number")
@@ -125,6 +132,8 @@ def validate_act(
         validated["publication_date"] = validated.get("publication_date") or document[
             "publication_date"
         ]
+        validated["edition"] = doc_edition
+        validated["edition_label"] = doc_label
         return validated
     finally:
         if owns_conn:

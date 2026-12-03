@@ -71,16 +71,24 @@ def chunk_page(
         windows.append(current)
 
     chunks: list[dict[str, Any]] = []
-    edition = document["edition"]
+    edition = document.get("edition")
+    edition_label = document.get("edition_label")
     page_number = page["page_number"]
+    id_key = (
+        str(edition)
+        if edition is not None
+        else document["document_id"].removeprefix("dom_")
+    )
     for index, window in enumerate(windows, start=1):
         if len(window) < MIN_CHUNK_CHARS:
             continue
         chunk = {
-            "chunk_id": f"dom_{edition}_p{page_number}_c{index:02d}",
+            "chunk_id": f"dom_{id_key}_p{page_number}_c{index:02d}",
             "document_id": document["document_id"],
             "municipality": document["municipality"],
+            "publication_type": document.get("publication_type", "DO"),
             "edition": edition,
+            "edition_label": edition_label,
             "publication_date": document["publication_date"],
             "page_number": page_number,
             "text": window,

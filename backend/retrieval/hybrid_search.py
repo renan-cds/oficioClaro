@@ -4,7 +4,15 @@ from __future__ import annotations
 
 from typing import Any
 
+def _stage2_available() -> bool:
+    try:
+        from backend.indexing.embeddings import hybrid_search_enabled
+
+        return hybrid_search_enabled()
+    except Exception:  # noqa: BLE001
+        return False
 from backend.retrieval.lexical_search import search_lexical
+from backend.retrieval.ranking import filter_by_score_gap
 
 
 def search_hybrid(
@@ -14,11 +22,21 @@ def search_hybrid(
     **filters: Any,
 ) -> list[dict[str, Any]]:
     """
-    Etapa 1: delega apenas à busca lexical.
-
-    Etapa 2: combinar FTS5 + embeddings com Reciprocal Rank Fusion (RRF).
+    Busca lexical com corte por folga de score.
+    Quando a etapa 2 estiver habilitada, combina com vetores (RRF).
     """
-    return search_lexical(question, limit=limit, **filters)
+    lexical = filter_by_score_gap(search_lexical(question, limit=limit, **filters))
+    if _stage2_available():
+        try:
+            from backend.indexing.embeddings import search_vector_embeddings
+
+            vector = filter_by_score_gap(
+                search_vector_embeddings(question, limit=limit, **filters)
+            )
+            return reciprocal_rank_fusion([lexical, vector], limit=limit)
+        except Exception:  # noqa: BLE001
+            return lexical
+    return lexical
 
 
 def reciprocal_rank_fusion(

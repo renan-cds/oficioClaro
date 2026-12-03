@@ -62,8 +62,11 @@ def extract_pdf(
     return {
         "document_id": source.document_id,
         "municipality": "Bauru",
+        "publication_type": source.publication_type,
         "publication_date": source.publication_date,
         "edition": source.edition,
+        "edition_label": source.edition_label,
+        "role": source.role,
         "source_url": source.source_url,
         "sha256": digest,
         "page_count": len(pages),

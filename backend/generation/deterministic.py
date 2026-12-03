@@ -5,6 +5,10 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.ingestion.metadata import format_edition_display
+from backend.indexing.scope import build_scope_note
+from backend.retrieval.ranking import group_top_evidences, should_return_found
+
 VAGUE_RE = re.compile(
     r"^(preciso daquela|aquela publicação|me ajuda|documento antigo)\b",
     re.IGNORECASE,
@@ -31,16 +35,34 @@ def _excerpt(text: str, limit: int = 420) -> str:
     return compact[: limit - 1].rstrip() + "…"
 
 
+def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
+    edition = item.get("edition")
+    edition_label = item.get("edition_label")
+    return {
+        "act_type": item.get("act_type"),
+        "act_number": item.get("act_number"),
+        "title": None,
+        "act_date": None,
+        "publication_date": item.get("publication_date"),
+        "edition": edition,
+        "edition_label": edition_label,
+        "page_number": item.get("page_number"),
+        "page_count": item.get("page_count"),
+        "excerpt": _excerpt(item.get("text", "")),
+        "document_id": item.get("document_id"),
+        "source_url": item.get("pdf_url")
+        or f"{item.get('source_url')}#page={item.get('page_number')}",
+        "chunk_ids": [item.get("chunk_id")],
+        "revoked": None,
+        "revocation_note": None,
+    }
+
+
 def build_deterministic_response(
     question: str,
     evidences: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """
-    Monta resposta estruturada a partir dos chunks recuperados.
-
-    Não inventa metadados: usa apenas o que veio das evidências.
-    """
-    scope = "DOM Bauru — corpus da etapa 1 (3 edições dos casos-ouro)"
+    scope = build_scope_note()
 
     if INTERNAL_RE.search(question):
         return {
@@ -132,51 +154,23 @@ def build_deterministic_response(
                 ),
             }
 
-    # Agrupa evidências por (document_id, page_number, act_number)
-    groups: dict[tuple[Any, ...], dict[str, Any]] = {}
-    for item in evidences:
-        key = (
-            item.get("document_id"),
-            item.get("page_number"),
-            item.get("act_number") or item.get("chunk_id"),
-        )
-        if key not in groups:
-            groups[key] = {
-                "act_type": item.get("act_type"),
-                "act_number": item.get("act_number"),
-                "title": None,
-                "act_date": None,
-                "publication_date": item.get("publication_date"),
-                "edition": item.get("edition"),
-                "page_number": item.get("page_number"),
-                "page_count": item.get("page_count"),
-                "excerpt": _excerpt(item.get("text", "")),
-                "document_id": item.get("document_id"),
-                "source_url": item.get("pdf_url")
-                or f"{item.get('source_url')}#page={item.get('page_number')}",
-                "chunk_ids": [item.get("chunk_id")],
-                "revoked": None,
-                "revocation_note": None,
-            }
-        else:
-            chunk_id = item.get("chunk_id")
-            if chunk_id and chunk_id not in groups[key]["chunk_ids"]:
-                groups[key]["chunk_ids"].append(chunk_id)
+    groups = group_top_evidences(evidences)
+    acts = [_act_from_evidence(item) for item, _score in groups[:5]]
 
-    acts = list(groups.values())
-    if len(acts) == 1:
+    if should_return_found(groups, question):
         act = acts[0]
         label = " ".join(
             part for part in [act.get("act_type"), act.get("act_number")] if part
         ) or "Ato localizado"
+        edition_text = format_edition_display(act.get("edition"), act.get("edition_label"))
         return {
             "status": "found",
             "answer": (
-                f"{label} encontrado na edição {act['edition']} "
+                f"{label} encontrado na {edition_text} "
                 f"(página {act['page_number']}). "
                 "Abra o PDF oficial para verificar o texto completo."
             ),
-            "acts": acts,
+            "acts": [act],
             "confidence": "medium" if act.get("act_number") else "low",
             "refusal_reason": None,
             "scope_note": scope,
@@ -189,7 +183,7 @@ def build_deterministic_response(
             "Encontrei mais de um trecho candidato. Confira as referências abaixo "
             "e refine a consulta se necessário — não uni atos distintos."
         ),
-        "acts": acts[:5],
+        "acts": acts,
         "confidence": "low",
         "refusal_reason": None,
         "scope_note": scope,

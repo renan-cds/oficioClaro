@@ -10,15 +10,17 @@ Projeto acadêmico (UNESP · Sistemas de Informação).
 
 ## Estado atual
 
-Estrutura da **etapa 1** pronta para o pipeline local com os três PDFs
-dos casos-ouro:
+Pipeline da **etapa 1** com **seis PDFs explícitos** (três casos-ouro +
+três edições de novembro/2026, inclusive edição especial `especial_33`):
+
+Casos-ouro (único aceite):
 
 1. Decreto Municipal 17.052/2023 (edição 3745, página 2)
 2. Portaria GS 87/2024 (edição 3800, página 14)
 3. Decreto Municipal 13.355/2017 (edição 2803, página 1)
 
-Ainda não é RAG completo em produção: embeddings, crawler e corpus ampliado
-ficam para depois da validação lexical.
+Embeddings e busca híbrida só ligam quando `data/processed/quality_report.json`
+marca `acceptance: true` nos **PDFs oficiais** (fixtures não contam).
 
 ## Estrutura
 
@@ -51,11 +53,14 @@ chunks e constrói o índice SQLite/FTS5:
 python scripts/run_pipeline.py
 ```
 
-Se o portal oficial estiver inacessível (timeout TLS/rede), use fixtures
-apenas para desenvolvimento local — **não substituem o PDF oficial**:
+Gera também `data/processed/quality_report.json` (aceite automático nos
+casos-ouro) e `docs/discovery.md` (um GET na listagem do portal, sem baixar
+histórico). Use `--skip-discovery` no CI.
+
+Se o portal oficial estiver inacessível, fixtures **só para CI/dev**:
 
 ```bash
-python scripts/run_pipeline.py --use-fixtures
+python scripts/run_pipeline.py --use-fixtures --skip-discovery
 ```
 
 Artefatos locais (não versionados):

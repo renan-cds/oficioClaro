@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from typing import Any, Literal
 
 from fastapi import APIRouter
@@ -59,8 +60,9 @@ def search(body: SearchRequest) -> SearchResponse:
         year=body.year,
     )
 
+    auto_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
     mode = "deterministic"
-    if body.use_llm and ollama_available():
+    if ollama_available() and (body.use_llm or auto_llm):
         try:
             raw = generate_with_ollama(body.query, evidences)
             mode = "ollama"

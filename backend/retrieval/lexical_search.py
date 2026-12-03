@@ -79,6 +79,8 @@ def search_lexical(
                 c.act_number,
                 c.department,
                 c.metadata_confidence,
+                c.edition_label,
+                c.publication_type,
                 d.page_count,
                 bm25(chunks_fts) AS rank
             FROM chunks_fts

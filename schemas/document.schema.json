@@ -7,8 +7,8 @@
   "required": [
     "document_id",
     "municipality",
+    "publication_type",
     "publication_date",
-    "edition",
     "source_url",
     "sha256",
     "page_count",
@@ -17,40 +17,19 @@
   "properties": {
     "document_id": {
       "type": "string",
-      "pattern": "^dom_[0-9]{8}_[0-9]+$",
-      "description": "Identificador estável da edição, ex.: dom_20230914_3745"
+      "pattern": "^dom_[0-9]{8}(_[0-9]+|_especial_[0-9]+)$"
     },
-    "municipality": {
-      "type": "string",
-      "const": "Bauru"
-    },
-    "publication_date": {
-      "type": "string",
-      "format": "date"
-    },
-    "edition": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "source_url": {
-      "type": "string",
-      "format": "uri"
-    },
-    "sha256": {
-      "type": "string",
-      "pattern": "^[a-f0-9]{64}$"
-    },
-    "page_count": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "collected_at": {
-      "type": ["string", "null"],
-      "format": "date-time"
-    },
-    "local_path": {
-      "type": ["string", "null"]
-    },
+    "municipality": { "type": "string", "const": "Bauru" },
+    "publication_type": { "type": "string", "const": "DO" },
+    "publication_date": { "type": "string", "format": "date" },
+    "edition": { "type": ["integer", "null"], "minimum": 1 },
+    "edition_label": { "type": ["string", "null"] },
+    "role": { "type": "string", "enum": ["golden", "supplement"] },
+    "source_url": { "type": "string", "format": "uri" },
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "page_count": { "type": "integer", "minimum": 1 },
+    "collected_at": { "type": ["string", "null"], "format": "date-time" },
+    "local_path": { "type": ["string", "null"] },
     "pages": {
       "type": "array",
       "minItems": 1,

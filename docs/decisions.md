@@ -57,3 +57,28 @@ Registro das decisões da etapa 1. Alternativas consideradas e motivo.
 
 - **Decisão:** lista explícita das três URLs na etapa 1.
 - **Motivo:** validar extração/recuperação antes de coleta incremental.
+
+## ADR-010 — Tipo de publicação DO
+
+- **Decisão:** parser de nome de arquivo restrito a `publication_type: DO`, com padrões `do_YYYYMMDD_N.pdf` e `do_YYYYMMDD_especial_N.pdf`.
+- **Motivo:** evitar tratar sufixo `especial` como edição ordinária.
+
+## ADR-011 — Corpus parcial com escopo declarado
+
+- **Decisão:** se apenas parte das seis URLs baixar, a API responde com `scope_note` listando `document_id` indexados; aceite bloqueado.
+- **Motivo:** demonstração útil sem fingir corpus completo.
+
+## ADR-012 — Ranking por folga de score
+
+- **Decisão:** descartar hits abaixo de 15% do melhor score; `found` só com folga ≥3× sobre o segundo grupo.
+- **Motivo:** reduzir ambiguidade da consulta FTS5 em modo OR.
+
+## ADR-013 — Ollama automático quando presente
+
+- **Decisão:** se `127.0.0.1:11434` responder, tentar LLM (variável `OFICIO_CLARO_AUTO_LLM=0` desliga).
+- **Motivo:** usar hardware local sem depender de API paga; fallback determinístico permanece.
+
+## ADR-014 — Embeddings condicionais
+
+- **Decisão:** vetores e híbrido só após `quality_report.acceptance == true` (ou `OFICIO_CLARO_STAGE2=1`).
+- **Motivo:** validar lexical e citações antes de custo de memória.

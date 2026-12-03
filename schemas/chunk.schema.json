@@ -8,7 +8,7 @@
     "chunk_id",
     "document_id",
     "municipality",
-    "edition",
+    "publication_type",
     "publication_date",
     "page_number",
     "text",
@@ -16,19 +16,14 @@
     "extraction_method"
   ],
   "properties": {
-    "chunk_id": {
-      "type": "string",
-      "description": "Identificador único, ex.: dom_3745_p2_c01"
-    },
+    "chunk_id": { "type": "string" },
     "document_id": { "type": "string" },
     "municipality": { "type": "string", "const": "Bauru" },
-    "edition": { "type": "integer", "minimum": 1 },
+    "publication_type": { "type": "string", "const": "DO" },
+    "edition": { "type": ["integer", "null"], "minimum": 1 },
+    "edition_label": { "type": ["string", "null"] },
     "publication_date": { "type": "string", "format": "date" },
-    "page_number": {
-      "type": "integer",
-      "minimum": 1,
-      "description": "Página no PDF (1-based). Chunks não atravessam páginas na etapa 1."
-    },
+    "page_number": { "type": "integer", "minimum": 1 },
     "text": { "type": "string", "minLength": 1 },
     "source_url": { "type": "string", "format": "uri" },
     "extraction_method": {

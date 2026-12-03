@@ -7,7 +7,10 @@
   "documents": [
     {
       "document_id": "dom_20230914_3745",
+      "role": "golden",
+      "publication_type": "DO",
       "edition": 3745,
+      "edition_label": null,
       "publication_date": "2023-09-14",
       "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2023/09/do_20230914_3745.pdf",
       "expected_page_count": 73,
@@ -16,7 +19,10 @@
     },
     {
       "document_id": "dom_20240203_3800",
+      "role": "golden",
+      "publication_type": "DO",
       "edition": 3800,
+      "edition_label": null,
       "publication_date": "2024-02-03",
       "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2024/02/do_20240203_3800.pdf",
       "expected_page_count": 55,
@@ -25,12 +31,48 @@
     },
     {
       "document_id": "dom_20170314_2803",
+      "role": "golden",
+      "publication_type": "DO",
       "edition": 2803,
+      "edition_label": null,
       "publication_date": "2017-03-14",
       "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2017/03/do_20170314_2803.pdf",
       "expected_page_count": 20,
       "golden_case": "C",
       "notes": "Decreto Municipal 13.355/2017 — Sistema de Negociação Permanente — página 1"
+    },
+    {
+      "document_id": "dom_20261128_4206",
+      "role": "supplement",
+      "publication_type": "DO",
+      "edition": 4206,
+      "edition_label": null,
+      "publication_date": "2026-11-28",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2026/11/do_20261128_4206.pdf",
+      "golden_case": null,
+      "notes": "Edição suplementar nov/2026"
+    },
+    {
+      "document_id": "dom_20261113_especial_33",
+      "role": "supplement",
+      "publication_type": "DO",
+      "edition": null,
+      "edition_label": "especial_33",
+      "publication_date": "2026-11-13",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2026/11/do_20261113_especial_33.pdf",
+      "golden_case": null,
+      "notes": "Edição especial — não tratar 33 como edição ordinária"
+    },
+    {
+      "document_id": "dom_20261105_4197",
+      "role": "supplement",
+      "publication_type": "DO",
+      "edition": 4197,
+      "edition_label": null,
+      "publication_date": "2026-11-05",
+      "source_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2026/11/do_20261105_4197.pdf",
+      "golden_case": null,
+      "notes": "Edição suplementar nov/2026"
     }
   ]
 }

@@ -22,7 +22,8 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.parametrize("case", GOLDEN, ids=[case["id"] for case in GOLDEN])
-def test_golden_case_retrieval(case: dict) -> None:
+@pytest.mark.parametrize("run", [1, 2], ids=["run1", "run2"])
+def test_golden_case_retrieval(case: dict, run: int) -> None:
     results = search_lexical(case["query"], limit=10)
     assert results, f"Nenhum resultado para o caso {case['id']}"
 

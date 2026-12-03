@@ -1,4 +1,4 @@
-"""SQLite + FTS5 para metadados e busca lexical da etapa 1."""
+"""SQLite + FTS5 para metadados e busca lexical."""
 
 from __future__ import annotations
 
@@ -28,21 +28,29 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
-        CREATE TABLE IF NOT EXISTS documents (
+        DROP TABLE IF EXISTS chunks_fts;
+        DROP TABLE IF EXISTS chunks;
+        DROP TABLE IF EXISTS documents;
+
+        CREATE TABLE documents (
             document_id TEXT PRIMARY KEY,
             municipality TEXT NOT NULL,
             publication_date TEXT NOT NULL,
-            edition INTEGER NOT NULL,
+            publication_type TEXT NOT NULL DEFAULT 'DO',
+            edition INTEGER,
+            edition_label TEXT,
             source_url TEXT NOT NULL,
             sha256 TEXT,
             page_count INTEGER NOT NULL
         );
 
-        CREATE TABLE IF NOT EXISTS chunks (
+        CREATE TABLE chunks (
             chunk_id TEXT PRIMARY KEY,
             document_id TEXT NOT NULL REFERENCES documents(document_id),
             municipality TEXT NOT NULL,
-            edition INTEGER NOT NULL,
+            publication_type TEXT NOT NULL DEFAULT 'DO',
+            edition INTEGER,
+            edition_label TEXT,
             publication_date TEXT NOT NULL,
             page_number INTEGER NOT NULL,
             text TEXT NOT NULL,
@@ -54,14 +62,15 @@ def init_schema(conn: sqlite3.Connection) -> None:
             metadata_confidence TEXT
         );
 
-        CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(
+        CREATE VIRTUAL TABLE chunks_fts USING fts5(
             chunk_id UNINDEXED,
             document_id UNINDEXED,
             text,
             act_type,
             act_number,
             content='chunks',
-            content_rowid='rowid'
+            content_rowid='rowid',
+            tokenize='unicode61 remove_diacritics 2'
         );
         """
     )
@@ -83,15 +92,17 @@ def upsert_document(conn: sqlite3.Connection, document: dict[str, Any]) -> None:
     conn.execute(
         """
         INSERT OR REPLACE INTO documents (
-            document_id, municipality, publication_date, edition,
-            source_url, sha256, page_count
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            document_id, municipality, publication_date, publication_type,
+            edition, edition_label, source_url, sha256, page_count
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             document["document_id"],
             document["municipality"],
             document["publication_date"],
-            document["edition"],
+            document.get("publication_type", "DO"),
+            document.get("edition"),
+            document.get("edition_label"),
             document["source_url"],
             document.get("sha256"),
             document["page_count"],
@@ -105,16 +116,18 @@ def insert_chunks(conn: sqlite3.Connection, chunks: Iterable[dict[str, Any]]) ->
         conn.execute(
             """
             INSERT OR REPLACE INTO chunks (
-                chunk_id, document_id, municipality, edition, publication_date,
-                page_number, text, source_url, extraction_method,
-                act_type, act_number, department, metadata_confidence
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                chunk_id, document_id, municipality, publication_type, edition,
+                edition_label, publication_date, page_number, text, source_url,
+                extraction_method, act_type, act_number, department, metadata_confidence
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 chunk["chunk_id"],
                 chunk["document_id"],
                 chunk["municipality"],
-                chunk["edition"],
+                chunk.get("publication_type", "DO"),
+                chunk.get("edition"),
+                chunk.get("edition_label"),
                 chunk["publication_date"],
                 chunk["page_number"],
                 chunk["text"],
@@ -146,7 +159,6 @@ def build_index(
     index_dir: Path | None = None,
     extracted_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Constrói o índice SQLite/FTS5 a partir de chunks.json e documentos extraídos."""
     from backend.paths import EXTRACTED_DIR
 
     processed = processed_dir or PROCESSED_DIR
@@ -162,32 +174,22 @@ def build_index(
     conn = connect(path)
     try:
         init_schema(conn)
-        clear_index(conn)
 
         for summary in payload.get("documents", []):
             doc_path = extracted / f"{summary['document_id']}.json"
             if doc_path.exists():
                 document = json.loads(doc_path.read_text(encoding="utf-8"))
-                upsert_document(
-                    conn,
-                    {
-                        "document_id": document["document_id"],
-                        "municipality": document["municipality"],
-                        "publication_date": document["publication_date"],
-                        "edition": document["edition"],
-                        "source_url": document["source_url"],
-                        "sha256": document.get("sha256"),
-                        "page_count": document["page_count"],
-                    },
-                )
+                upsert_document(conn, document)
             else:
                 upsert_document(
                     conn,
                     {
                         "document_id": summary["document_id"],
                         "municipality": "Bauru",
-                        "publication_date": "1970-01-01",
-                        "edition": summary["edition"],
+                        "publication_date": summary.get("publication_date", "1970-01-01"),
+                        "publication_type": "DO",
+                        "edition": summary.get("edition"),
+                        "edition_label": summary.get("edition_label"),
                         "source_url": "",
                         "sha256": None,
                         "page_count": summary["page_count"],
