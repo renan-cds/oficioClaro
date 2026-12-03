@@ -41,6 +41,8 @@ python scripts/harvest_dom.py --download --max 500
 python scripts/run_pipeline.py --skip-download
 ```
 
+Deploy passo a passo: [deploy-vps.md](deploy-vps.md) e pasta `deploy/`.
+
 ## Próximo passo operacional
 
 1. Definir domínio (ex. `oficioclaro.unesp.br` ou subdomínio da prefeitura/parceria).  

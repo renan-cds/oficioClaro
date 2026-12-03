@@ -1,0 +1,25 @@
+/* Design tokens — referência: docs/design/mobile-mock.jpg */
+:root {
+  --ink: #1f1635;
+  --muted: #5c5470;
+  --paper: #f4f0fc;
+  --paper-deep: #e6dff5;
+  --leaf: #6b4ce6;
+  --leaf-dark: #452e9e;
+  --sand: #b9a6f0;
+  --danger: #a63d3d;
+  --success: #2d6a4f;
+  --line: rgba(69, 46, 158, 0.12);
+  --shadow: 0 16px 40px rgba(69, 46, 158, 0.14);
+  --shadow-sm: 0 8px 24px rgba(69, 46, 158, 0.08);
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --space-xs: 0.35rem;
+  --space-sm: 0.65rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
+}

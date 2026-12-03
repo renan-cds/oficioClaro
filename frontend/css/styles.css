@@ -1,17 +1,4 @@
-:root {
-  --ink: #1f1635;
-  --muted: #5c5470;
-  --paper: #f4f0fc;
-  --paper-deep: #e6dff5;
-  --leaf: #6b4ce6;
-  --leaf-dark: #452e9e;
-  --sand: #b9a6f0;
-  --danger: #a63d3d;
-  --line: rgba(69, 46, 158, 0.12);
-  --shadow: 0 16px 40px rgba(69, 46, 158, 0.14);
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-body: "Plus Jakarta Sans", system-ui, sans-serif;
-}
+@import url("tokens.css");
 
 * {
   box-sizing: border-box;
@@ -278,6 +265,44 @@ button:disabled {
   cursor: wait;
 }
 
+.btn-secondary {
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.25rem;
+  background: #fff;
+  color: var(--leaf-dark);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-secondary.full {
+  width: 100%;
+}
+
+.hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.state-empty {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  text-align: center;
+}
+
+.icon-btn .icon-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
 .recent-block {
   margin-top: 1.25rem;
   padding-top: 1rem;
@@ -356,7 +381,16 @@ button:disabled {
 }
 
 .process-step[data-state="done"]::before {
-  background: var(--leaf-dark);
+  content: "✓";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  font-size: 0.62rem;
+  color: #fff;
+  background: var(--success);
+  top: 0.45rem;
 }
 
 .status {
@@ -373,7 +407,7 @@ button:disabled {
   gap: 0.75rem;
 }
 
-@media (min-width: 800px) {
+@media (min-width: 900px) {
   .results-grid {
     grid-template-columns: repeat(2, 1fr);
   }
