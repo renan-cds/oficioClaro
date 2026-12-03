@@ -1,80 +1,98 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="layout-desktop">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ofício Claro</title>
+    <title>Ofício Claro — Desktop</title>
     <meta
       name="description"
-      content="Localize atos do Diário Oficial do Município de Bauru a partir da necessidade descrita em linguagem natural."
+      content="Busca inteligente no Diário Oficial de Bauru (DOM)."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Source+Sans+3:wght@400;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="css/styles.css" />
   </head>
   <body>
     <div class="atmosphere" aria-hidden="true"></div>
-    <header class="topbar">
-      <p class="eyebrow">Diário Oficial · Bauru</p>
-      <p class="mode-pill" id="mode-pill">modo local</p>
+
+    <header class="app-header">
+      <button type="button" class="icon-btn" aria-label="Menu" disabled>☰</button>
+      <div class="brand-lockup">
+        <span class="brand-mark" aria-hidden="true">📄</span>
+        <span class="brand-name">Ofício Claro</span>
+      </div>
+      <a class="icon-btn" href="/mobile" title="Ver layout mobile">⧉</a>
     </header>
 
     <main class="shell">
-      <section class="hero" aria-labelledby="brand">
-        <h1 id="brand">Ofício Claro</h1>
-        <p class="lede">
-          Encontre atos no Diário Oficial com busca rápida no corpus do DOM —
-          decretos, portarias e publicações oficiais.
-        </p>
+      <section class="hero-grid">
+        <p class="mode-pill" id="mode-pill">DOM · Bauru</p>
+        <div class="hero-visual" aria-hidden="true">
+          <div class="doc-stack">
+            <span class="doc-sheet"></span>
+            <span class="doc-sheet"></span>
+            <span class="doc-sheet accent"></span>
+          </div>
+        </div>
+        <div class="hero-copy">
+          <h1>Encontre documentos de forma inteligente</h1>
+          <p class="lede">
+            Pesquise decretos, portarias e atas publicados no Diário Oficial do
+            Município de Bauru — somente fontes oficiais (RAG no DOM).
+          </p>
+          <ul class="feature-list">
+            <li>Busca com IA (opcional)</li>
+            <li>Repositório: DOM desde 2017</li>
+            <li>Link direto ao PDF oficial</li>
+          </ul>
+        </div>
+      </section>
 
+      <section class="panel search-panel" aria-labelledby="ask-heading">
+        <h2 id="ask-heading" class="panel-title">Qual informação você precisa encontrar?</h2>
         <form id="search-form" class="search-form" autocomplete="off">
-          <label class="sr-only" for="query">Descreva o ato que você precisa</label>
+          <label class="sr-only" for="query">Sua pergunta</label>
           <textarea
             id="query"
             name="query"
-            rows="3"
-            placeholder="Ex.: portaria que instituiu a Sala de Situação das Arboviroses"
+            rows="4"
+            maxlength="500"
+            placeholder="Ex.: decreto que nomeia os membros do Conselho Municipal de Saúde"
             required
           ></textarea>
+          <div class="field-meta">
+            <span class="char-hint"><span id="char-count">0</span>/500</span>
+          </div>
           <div class="actions">
-            <button type="submit" id="submit-btn">Buscar no Diário Oficial</button>
-            <p class="hint">A fonte da verdade é o PDF oficial da edição.</p>
+            <button type="submit" id="submit-btn" class="btn-primary">
+              Buscar documentos
+            </button>
           </div>
         </form>
+
+        <div class="recent-block">
+          <p class="recent-label">Buscas recentes</p>
+          <ul id="recent-list" class="recent-list"></ul>
+        </div>
       </section>
 
-      <section
-        id="process-steps"
-        class="process-panel"
-        aria-live="polite"
-        hidden
-      ></section>
-
-      <section
-        id="status"
-        class="status"
-        role="status"
-        aria-live="polite"
-        hidden
-      ></section>
-
-      <section id="results" class="results" aria-live="polite"></section>
+      <section id="process-steps" class="process-panel" aria-live="polite" hidden></section>
+      <section id="status" class="status" role="status" aria-live="polite" hidden></section>
+      <section id="results" class="results results-grid" aria-live="polite"></section>
     </main>
 
     <footer class="footer">
-      <p>
-        Projeto acadêmico · UNESP · Custo operacional R$ 0,00 · Corpus etapa 1:
-        três edições dos casos-ouro.
-      </p>
+      <p>Ofício Claro · Desktop · Custo R$ 0,00 · <a href="/mobile">Abrir visão mobile</a></p>
     </footer>
 
     <script src="js/pdf.js" defer></script>
     <script src="js/static_search.js" defer></script>
     <script src="js/search.js" defer></script>
+    <script src="js/app-core.js" defer></script>
     <script src="js/app.js" defer></script>
   </body>
 </html>

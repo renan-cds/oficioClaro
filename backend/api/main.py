@@ -40,11 +40,18 @@ app.add_middleware(
 app.include_router(search_router)
 
 FRONTEND_DIR = ROOT / "frontend"
+DESIGN_DIR = ROOT / "docs" / "design"
 if FRONTEND_DIR.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIR / "assets"), name="assets")
     app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
     app.mount("/js", StaticFiles(directory=FRONTEND_DIR / "js"), name="js")
+    if DESIGN_DIR.exists():
+        app.mount("/design", StaticFiles(directory=DESIGN_DIR), name="design")
 
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(FRONTEND_DIR / "index.html")
+
+    @app.get("/mobile")
+    def mobile() -> FileResponse:
+        return FileResponse(FRONTEND_DIR / "mobile.html")

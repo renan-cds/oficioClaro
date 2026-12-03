@@ -1,0 +1,326 @@
+/**
+ * Lógica compartilhada de busca — desktop e mobile.
+ */
+(function () {
+  const RECENT_KEY = "oficio_claro_recent";
+
+  const PIPELINE_STEPS = [
+    { id: "understand", label: "Entendendo sua pergunta" },
+    { id: "corpus", label: "Consultando os repositórios (DOM)" },
+    { id: "rag", label: "Localizando documentos relevantes" },
+    { id: "organize", label: "Organizando os resultados" },
+  ];
+
+  function escapeHtml(value) {
+    return String(value)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  function loadRecent() {
+    try {
+      return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").slice(0, 5);
+    } catch {
+      return [];
+    }
+  }
+
+  function saveRecent(query) {
+    const list = loadRecent().filter((q) => q !== query);
+    list.unshift(query);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
+  }
+
+  function editionLabel(cardOrAct) {
+    if (cardOrAct.edition_display) {
+      return escapeHtml(cardOrAct.edition_display);
+    }
+    if (cardOrAct.edition_label) {
+      const num = String(cardOrAct.edition_label).replace("especial_", "");
+      return `Edição especial ${escapeHtml(num)}`;
+    }
+    if (cardOrAct.edition != null) {
+      return `Edição ${escapeHtml(cardOrAct.edition)}`;
+    }
+    return "Diário Oficial";
+  }
+
+  function renderProcessStepsHtml(activeIndex) {
+    return `
+      <ol class="process-steps" aria-label="Etapas da busca">
+        ${PIPELINE_STEPS.map((step, index) => {
+          let state = "pending";
+          if (index < activeIndex) state = "done";
+          if (index === activeIndex) state = "active";
+          return `<li class="process-step" data-state="${state}">${escapeHtml(step.label)}</li>`;
+        }).join("")}
+      </ol>`;
+  }
+
+  function renderCard(card, opts) {
+    const pdfUrl = card.source_url || "#";
+    const extra =
+      opts.layout === "mobile"
+        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}"`
+        : "";
+    return `
+      <article class="result-card"${extra}>
+        <h2>${escapeHtml(card.title)}</h2>
+        <div class="card-tags">
+          <span class="tag">${escapeHtml(card.category || "DOM")}</span>
+          ${card.publication_date ? `<span class="tag muted">${escapeHtml(card.publication_date)}</span>` : ""}
+          ${card.page_label ? `<span class="tag muted">${escapeHtml(card.page_label)}</span>` : ""}
+        </div>
+        <p class="card-snippet">${escapeHtml(card.snippet || "")}</p>
+        <p class="card-meta">${editionLabel(card)}</p>
+        <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">
+          ${opts.layout === "mobile" ? "Ver documento" : "Abrir PDF oficial"}
+        </a>
+      </article>
+    `;
+  }
+
+  function renderResponseHtml(payload, opts) {
+    const status = payload.status || "error";
+    const cards = payload.result_cards || [];
+    const acts = payload.acts || [];
+    const count = cards.length || acts.length;
+    const blocks = [
+      `<article class="result result-summary" data-status="${escapeHtml(status)}">
+        <p class="result-count">${count} resultado${count === 1 ? "" : "s"}</p>
+        <p class="summary-text">${escapeHtml(payload.answer || "")}</p>
+      </article>`,
+    ];
+    if (cards.length) {
+      for (const card of cards) {
+        blocks.push(renderCard(card, opts));
+      }
+    } else {
+      for (const act of acts) {
+        blocks.push(
+          renderCard(
+            {
+              title: [act.act_type, act.act_number].filter(Boolean).join(" "),
+              category: act.act_type || "DOM",
+              publication_date: act.publication_date,
+              page_label: act.page_number ? `p. ${act.page_number}` : "",
+              snippet: act.excerpt,
+              source_url: act.source_url,
+              edition: act.edition,
+              edition_label: act.edition_label,
+            },
+            opts
+          )
+        );
+      }
+    }
+    return blocks.join("");
+  }
+
+  function paintRecentList(container, queryInput, charCountEl) {
+    if (!container) return;
+    const items = loadRecent();
+    if (!items.length) {
+      container.innerHTML =
+        '<li class="recent-item muted">Decreto do Conselho de Saúde</li>';
+      return;
+    }
+    container.innerHTML = items
+      .map(
+        (q) =>
+          `<li class="recent-item"><button type="button" class="recent-btn" data-query="${escapeHtml(q)}">${escapeHtml(q)}</button></li>`
+      )
+      .join("");
+    container.querySelectorAll(".recent-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (!queryInput) return;
+        queryInput.value = btn.dataset.query || "";
+        if (charCountEl) charCountEl.textContent = String(queryInput.value.length);
+      });
+    });
+  }
+
+  function init(options) {
+    const opts = options || {};
+    const layout = opts.layout || "desktop";
+    const apiBase =
+      opts.apiUrl || `${window.location.origin}/api/search`;
+    const form = document.getElementById(opts.formId || "search-form");
+    const queryInput = document.getElementById(opts.queryId || "query");
+    const submitBtn = document.getElementById(opts.submitId || "submit-btn");
+    const statusEl = document.getElementById(opts.statusId || "status");
+    const processEl = document.getElementById(opts.processId || "process-steps");
+    const resultsEl = document.getElementById(opts.resultsId || "results");
+    const modePill = document.getElementById(opts.modePillId || "mode-pill");
+    const recentEl = document.getElementById(opts.recentId || "recent-list");
+    const charCountEl = document.getElementById("char-count");
+    const onProcessScreen = opts.onProcessScreen;
+    const onResultsScreen = opts.onResultsScreen;
+    const onDetailScreen = opts.onDetailScreen;
+    const detailTitle = document.getElementById("detail-title");
+    const detailBody = document.getElementById("detail-body");
+    const detailSummary = document.getElementById("detail-summary");
+
+    paintRecentList(recentEl, queryInput, charCountEl);
+
+    if (queryInput && charCountEl) {
+      const updateCount = () => {
+        charCountEl.textContent = String(queryInput.value.length);
+      };
+      queryInput.addEventListener("input", updateCount);
+      updateCount();
+    }
+
+    function setStatus(message, kind = "loading") {
+      if (!statusEl) return;
+      statusEl.hidden = !message;
+      statusEl.dataset.kind = kind;
+      statusEl.textContent = message || "";
+    }
+
+    function renderProcessSteps(activeIndex) {
+      if (!processEl) return;
+      processEl.hidden = false;
+      processEl.innerHTML = renderProcessStepsHtml(activeIndex);
+    }
+
+    function hideProcessSteps() {
+      if (processEl) {
+        processEl.hidden = true;
+        processEl.innerHTML = "";
+      }
+    }
+
+    (async () => {
+      if (!modePill) return;
+      if (window.OficioClaroSearch?.preferStaticMode?.()) {
+        modePill.textContent = "modo estático";
+      } else {
+        modePill.textContent = "DOM · Bauru";
+      }
+    })();
+
+    document.querySelectorAll("[data-go-search]").forEach((el) => {
+      el.addEventListener("click", () => {
+        if (opts.onAskScreen) opts.onAskScreen();
+        queryInput?.focus();
+      });
+    });
+
+    if (resultsEl) {
+      resultsEl.addEventListener("click", (event) => {
+        const card = event.target.closest(".result-card");
+        if (!card || layout !== "mobile" || !onDetailScreen) return;
+        if (event.target.closest("a.card-link")) {
+          event.preventDefault();
+        }
+        const title = card.dataset.cardTitle || "Documento";
+        const snippet = card.dataset.cardSnippet || "";
+        const url = card.dataset.cardUrl || "#";
+        if (detailTitle) detailTitle.textContent = title;
+        if (detailBody) {
+          detailBody.textContent = snippet;
+          detailBody.dataset.pdfUrl = url;
+        }
+        if (detailSummary) {
+          detailSummary.textContent =
+            "Resumo gerado a partir do trecho localizado no DOM. Ative use_llm na API para texto mais elaborado.";
+        }
+        onDetailScreen({ title, snippet, url });
+      });
+    }
+
+    document.querySelectorAll('[data-detail-tab]').forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.dataset.detailTab;
+        document.querySelectorAll('[data-detail-tab]').forEach((t) => {
+          t.classList.toggle("is-active", t === tab);
+        });
+        document.getElementById("detail-pane-documento")?.classList.toggle(
+          "hidden",
+          target !== "documento"
+        );
+        document.getElementById("detail-pane-resumo")?.classList.toggle(
+          "hidden",
+          target !== "resumo"
+        );
+      });
+    });
+
+    const downloadBtn = document.getElementById("detail-download");
+    if (downloadBtn) {
+      downloadBtn.addEventListener("click", () => {
+        const url = detailBody?.dataset.pdfUrl;
+        if (url) window.open(url, "_blank", "noopener,noreferrer");
+      });
+    }
+
+    if (!form) return;
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = queryInput.value.trim();
+      if (!query) {
+        setStatus("Digite uma pergunta sobre o Diário Oficial.", "error");
+        if (resultsEl) resultsEl.innerHTML = "";
+        hideProcessSteps();
+        return;
+      }
+
+      submitBtn.disabled = true;
+      if (resultsEl) resultsEl.innerHTML = "";
+      setStatus("");
+      renderProcessSteps(0);
+      if (modePill) modePill.textContent = "processando";
+      if (onProcessScreen) onProcessScreen();
+
+      const progress = (async () => {
+        await sleep(100);
+        renderProcessSteps(1);
+        await sleep(120);
+        renderProcessSteps(2);
+      })();
+
+      try {
+        const payload = await window.OficioClaroSearch.searchActs(query, {
+          apiUrl: apiBase,
+          fast: true,
+          use_llm: false,
+        });
+        saveRecent(query);
+        paintRecentList(recentEl, queryInput, charCountEl);
+        await progress;
+        renderProcessSteps(3);
+        await sleep(60);
+        hideProcessSteps();
+        if (resultsEl) {
+          resultsEl.innerHTML = renderResponseHtml(payload, { layout });
+        }
+        if (onResultsScreen) onResultsScreen(payload);
+        if (modePill) {
+          modePill.textContent =
+            payload.mode === "ollama" ? "com IA" : "busca rápida";
+        }
+      } catch (error) {
+        console.error(error);
+        hideProcessSteps();
+        setStatus(
+          "Não foi possível concluir a busca. Verifique se a API local está em execução.",
+          "error"
+        );
+        if (resultsEl) resultsEl.textContent = "";
+        if (modePill) modePill.textContent = "erro";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  }
+
+  window.OficioClaroApp = { init, loadRecent, PIPELINE_STEPS };
+})();

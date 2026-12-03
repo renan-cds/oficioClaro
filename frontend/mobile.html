@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="layout-mobile">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ofício Claro — Mobile</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/mobile.css" />
+  </head>
+  <body data-screen="home">
+    <div class="phone-frame">
+      <header class="app-header mobile-header">
+        <button type="button" class="icon-btn" data-back="home" aria-label="Voltar">☰</button>
+        <div class="brand-lockup">
+          <span class="brand-mark">📄</span>
+          <span class="brand-name">Ofício Claro</span>
+        </div>
+        <a class="icon-btn" href="/" title="Desktop">ⓘ</a>
+      </header>
+
+      <section id="screen-home" class="mobile-screen">
+        <div class="hero-mobile">
+          <div class="doc-stack small">
+            <span class="doc-sheet"></span>
+            <span class="doc-sheet accent"></span>
+          </div>
+          <h1>Encontre documentos de forma inteligente</h1>
+          <p>
+            Busque portarias, decretos, atas e regulamentos publicados no DOM de
+            Bauru.
+          </p>
+          <ul class="feature-chips">
+            <li>Busca RAG</li>
+            <li>DOM</li>
+            <li>Fontes oficiais</li>
+          </ul>
+          <button type="button" class="btn-primary full" data-go-search>
+            Buscar documentos
+          </button>
+        </div>
+      </section>
+
+      <section id="screen-ask" class="mobile-screen" hidden>
+        <h2 class="screen-title">Pergunta</h2>
+        <p class="screen-sub">Até 500 caracteres</p>
+        <form id="search-form-mobile" autocomplete="off">
+          <textarea
+            id="query-mobile"
+            rows="5"
+            maxlength="500"
+            placeholder="Qual decreto ou portaria você precisa?"
+            required
+          ></textarea>
+          <p class="char-hint"><span id="char-count">0</span>/500</p>
+          <button type="submit" id="submit-btn-mobile" class="btn-primary full">
+            Buscar documentos
+          </button>
+        </form>
+        <p class="recent-label">Buscas recentes</p>
+        <ul id="recent-list-mobile" class="recent-list compact"></ul>
+      </section>
+
+      <section id="screen-process" class="mobile-screen" hidden>
+        <h2 class="screen-title">Processamento</h2>
+        <p class="screen-sub">Localizando no Diário Oficial…</p>
+        <div class="loader-orb" aria-hidden="true"></div>
+        <div id="process-steps-mobile" class="process-panel"></div>
+      </section>
+
+      <section id="screen-results" class="mobile-screen" hidden>
+        <button type="button" class="text-back" data-back="ask">← Nova busca</button>
+        <h2 class="screen-title">Resultados</h2>
+        <div id="results-mobile" class="results mobile-results"></div>
+      </section>
+
+      <section id="screen-detail" class="mobile-screen" hidden>
+        <button type="button" class="text-back" data-back="results">← Voltar</button>
+        <h2 id="detail-title" class="screen-title">Documento</h2>
+        <div class="segmented" role="tablist">
+          <button type="button" class="is-active" data-detail-tab="documento">Documento</button>
+          <button type="button" data-detail-tab="resumo">Resumo com IA</button>
+        </div>
+        <div id="detail-pane-documento" class="detail-pane">
+          <div id="detail-body" class="doc-preview"></div>
+        </div>
+        <div id="detail-pane-resumo" class="detail-pane hidden">
+          <p id="detail-summary" class="doc-preview muted"></p>
+        </div>
+        <button type="button" id="detail-download" class="btn-primary full">
+          Baixar PDF
+        </button>
+      </section>
+    </div>
+
+    <p class="mobile-foot">
+      <a href="/design/mobile-mock.jpg" target="_blank" rel="noopener">Mock de referência</a>
+      · <a href="/">Desktop</a>
+    </p>
+
+    <script src="js/pdf.js" defer></script>
+    <script src="js/static_search.js" defer></script>
+    <script src="js/search.js" defer></script>
+    <script src="js/app-core.js" defer></script>
+    <script src="js/mobile-app.js" defer></script>
+  </body>
+</html>
