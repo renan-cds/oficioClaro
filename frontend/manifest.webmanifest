@@ -1,0 +1,20 @@
+{
+  "name": "Ofício Claro",
+  "short_name": "OficioClaro",
+  "description": "Busca no Diário Oficial de Bauru",
+  "lang": "pt-BR",
+  "start_url": "/mobile",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f4f0fc",
+  "theme_color": "#6b4ce6",
+  "icons": [
+    {
+      "src": "/assets/icon-oc.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

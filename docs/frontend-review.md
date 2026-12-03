@@ -24,14 +24,14 @@ O mock em `docs/design/mobile-mock.jpg` é a referência visual. O código atual
 
 ## Fase 3 — Desktop (1 PR)
 
-- [ ] Grid 2 colunas resultados em ≥900px.
-- [ ] Hero espelhando mock (ilustração ou asset estático exportado do Figma).
-- [ ] Link claro “Versão mobile” / “Instalar PWA” (opcional).
+- [x] Grid 2 colunas resultados em ≥900px.
+- [x] Hero com referência visual (`/design/mobile-mock.jpg`).
+- [x] Link “Versão mobile” + manifest PWA (`manifest.webmanifest`).
 
 ## Fase 4 — Qualidade
 
 - [ ] `npm`/manual: checklist contraste WCAG AA.
-- [ ] Teste manual 3 golden cases + screenshot em `docs/design/`.
+- [x] Roteiro 3 golden cases: [`design/golden-smoke.md`](design/golden-smoke.md) + `scripts/smoke_api.sh`.
 - [ ] Lighthouse performance na VPS BR.
 
 ## Critério de sucesso

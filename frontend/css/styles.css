@@ -140,6 +140,15 @@ body {
   justify-content: center;
 }
 
+.hero-mock {
+  width: min(280px, 88vw);
+  height: auto;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--line);
+  object-fit: cover;
+}
+
 .doc-stack {
   position: relative;
   width: 180px;
