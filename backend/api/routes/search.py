@@ -8,10 +8,8 @@ from typing import Any, Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from backend.generation.deterministic import build_deterministic_response
-from backend.generation.llm import LLMUnavailableError, generate_with_ollama, ollama_available
-from backend.generation.response_validator import validate_response
-from backend.retrieval.hybrid_search import search_hybrid
+from backend.generation.ai_orchestrator import generate_search_response
+from backend.generation.llm import ollama_available
 
 router = APIRouter(prefix="/api", tags=["search"])
 
@@ -20,8 +18,8 @@ class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1, description="Pergunta em linguagem natural")
     limit: int = Field(8, ge=1, le=20)
     use_llm: bool = Field(
-        False,
-        description="Se true e Ollama estiver disponível, tenta geração local.",
+        True,
+        description="Usa Ollama local quando disponível (OFICIO_CLARO_AUTO_LLM=1).",
     )
     municipality: str | None = "Bauru"
     edition: int | None = None
@@ -52,39 +50,16 @@ def health() -> dict[str, Any]:
 
 @router.post("/search", response_model=SearchResponse)
 def search(body: SearchRequest) -> SearchResponse:
-    evidences = search_hybrid(
+    auto_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
+    force_llm = body.use_llm or auto_llm
+    validated = generate_search_response(
         body.query,
         limit=body.limit,
+        force_llm=force_llm,
         municipality=body.municipality,
         edition=body.edition,
         year=body.year,
     )
-
-    auto_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
-    mode = "deterministic"
-    if ollama_available() and (body.use_llm or auto_llm):
-        try:
-            raw = generate_with_ollama(body.query, evidences)
-            mode = "ollama"
-        except LLMUnavailableError:
-            raw = build_deterministic_response(body.query, evidences)
-    else:
-        raw = build_deterministic_response(body.query, evidences)
-
-    validated = validate_response(raw)
-    preview = [
-        {
-            "chunk_id": item.get("chunk_id"),
-            "document_id": item.get("document_id"),
-            "edition": item.get("edition"),
-            "page_number": item.get("page_number"),
-            "act_type": item.get("act_type"),
-            "act_number": item.get("act_number"),
-            "pdf_url": item.get("pdf_url"),
-            "score": item.get("score"),
-        }
-        for item in evidences[:5]
-    ]
     return SearchResponse(
         status=validated.get("status", "error"),
         answer=validated.get("answer", ""),
@@ -93,6 +68,6 @@ def search(body: SearchRequest) -> SearchResponse:
         refusal_reason=validated.get("refusal_reason"),
         scope_note=validated.get("scope_note"),
         clarification_prompt=validated.get("clarification_prompt"),
-        evidences_preview=preview,
-        mode=mode,
+        evidences_preview=validated.get("evidences_preview"),
+        mode=validated.get("mode", "deterministic"),
     )

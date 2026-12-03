@@ -70,6 +70,17 @@ Artefatos locais (não versionados):
 - `data/processed/chunks.json`
 - `data/index/oficio_claro.db`
 
+## Modo IA (um comando)
+
+Tenta baixar PDFs oficiais; se falhar, usa fixtures; sobe API com **Ollama** quando instalado:
+
+```bash
+chmod +x scripts/ia_up.sh
+./scripts/ia_up.sh
+```
+
+Variáveis: `OFICIO_CLARO_AUTO_LLM=1` (padrão), `OFICIO_CLARO_OLLAMA_MODEL=tinyllama`.
+
 ## API e interface
 
 ```bash

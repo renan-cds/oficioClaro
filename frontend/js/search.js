@@ -11,7 +11,7 @@
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, limit, use_llm: false }),
+      body: JSON.stringify({ query, limit, use_llm: true }),
     });
 
     if (!response.ok) {
