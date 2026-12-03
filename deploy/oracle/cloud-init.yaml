@@ -1,0 +1,42 @@
+#cloud-config
+# Ofício Claro — bootstrap Oracle Always Free (Ubuntu 22.04 ARM)
+# Cole no campo "Cloud initialization script" ao criar a VM (São Paulo).
+
+package_update: true
+packages:
+  - git
+  - nginx
+  - python3-venv
+  - python3-pip
+  - ufw
+  - certbot
+  - python3-certbot-nginx
+
+users:
+  - name: oficio
+    groups: users
+    shell: /bin/bash
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    home: /home/oficio
+    system: false
+
+write_files:
+  - path: /opt/bootstrap-oficio-claro.sh
+    permissions: "0755"
+    content: |
+      #!/bin/bash
+      set -euo pipefail
+      REPO="${OFICIO_REPO:-https://github.com/renan-cds/oficioClaro.git}"
+      ROOT=/opt/oficioClaro
+      if [ ! -d "$ROOT/.git" ]; then
+        git clone "$REPO" "$ROOT"
+        chown -R oficio:oficio "$ROOT"
+      fi
+      sudo -u oficio bash "$ROOT/scripts/production_bootstrap.sh"
+      touch /var/log/oficio-claro-bootstrap.done
+
+runcmd:
+  - ufw allow OpenSSH
+  - ufw allow 'Nginx Full'
+  - ufw --force enable
+  - bash /opt/bootstrap-oficio-claro.sh 2>&1 | tee /var/log/oficio-claro-bootstrap.log
