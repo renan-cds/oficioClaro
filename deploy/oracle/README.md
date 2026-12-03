@@ -1,4 +1,6 @@
-# Oracle Cloud — Always Free São Paulo (padrão IA)
+# Oracle Cloud — Always Free (fallback; não é o padrão)
+
+Padrão atual: [`deploy/fly/README.md`](../fly/README.md).
 
 Decisão: [`docs/infra-decisao.md`](../../docs/infra-decisao.md)
 

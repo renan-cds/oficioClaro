@@ -13,11 +13,11 @@
 
 Ver **[infra-decisao.md](infra-decisao.md)** (sem escolha manual).
 
-- **Produção:** Oracle Always Free, São Paulo — API + PDF + Nginx (`deploy/oracle/`)
+- **Produção:** **Fly.io** região **gru** — `fly.toml`, `deploy/fly/`
 - **Demo:** GitHub Pages (este repositório, branch `main`)
 - **Referência de mercado:** [infra-opcoes-gratis-br.md](infra-opcoes-gratis-br.md)
 
-VPS pagas ou Fly/Railway só entram se a conta Oracle falhar de forma permanente (exceção documentada no runbook Oracle).
+Oracle só como fallback (`deploy/oracle/`).
 
 ## Download de PDF (comportamento correto)
 
@@ -34,7 +34,7 @@ Deploy passo a passo: [deploy-vps.md](deploy-vps.md) e pasta `deploy/`.
 
 ## Próximo passo operacional (agente)
 
-1. Conta Oracle + VM com `deploy/oracle/cloud-init.yaml`  
-2. `harvest_prod.sh` na VM  
-3. Domínio no Cloudflare quando existir (opcional)  
-4. Pages já deployam sozinhos no `main`
+1. Fly.io (GitHub) + secret `FLY_API_TOKEN` → workflow **fly-deploy**  
+2. `harvest_prod.sh` via `fly ssh console`  
+3. Pages no `main` automático  
+4. Domínio opcional apontando para `*.fly.dev`
