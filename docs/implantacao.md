@@ -31,7 +31,7 @@ chmod +x scripts/deploy_all.sh
 ./scripts/ia_up.sh
 ```
 
-Ver [hospedagem.md](hospedagem.md) (Brasil + download de PDF) e [frontend-review.md](frontend-review.md) (revisão visual).
+Ver [infra-decisao.md](infra-decisao.md) (stack R$ 0 BR), [hospedagem.md](hospedagem.md), [deploy-vps.md](deploy-vps.md) e [frontend-review.md](frontend-review.md).
 
 ## Modo público (GitHub Pages)
 

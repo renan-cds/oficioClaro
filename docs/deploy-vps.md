@@ -24,8 +24,7 @@ sudo -u oficio .venv/bin/pip install -r requirements.txt
 Na **sua rede** (portal PMB):
 
 ```bash
-python scripts/harvest_dom.py --discover --from-year 2017 --download
-python scripts/run_pipeline.py --skip-download
+./scripts/harvest_prod.sh http://127.0.0.1:8000
 ```
 
 Envie para a VPS (não versionar no git):

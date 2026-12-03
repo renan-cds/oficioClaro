@@ -7,6 +7,7 @@ Type=simple
 User=oficio
 Group=oficio
 WorkingDirectory=/opt/oficioClaro
+Environment=OFICIO_CLARO_AUTO_LLM=0
 Environment=PYTHONUNBUFFERED=1
 Environment=OFICIO_CLARO_AUTO_LLM=0
 ExecStart=/opt/oficioClaro/.venv/bin/uvicorn backend.api.main:app --host 127.0.0.1 --port 8000 --workers 1
