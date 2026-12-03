@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api.routes.search import router as search_router
+from backend.indexing.embeddings import warmup_embedding_index
 from backend.paths import ROOT
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    warmup_embedding_index()
+    yield
+
 
 app = FastAPI(
     title="Ofício Claro",
@@ -17,6 +27,7 @@ app = FastAPI(
         "obrigatória ao PDF oficial. Custo operacional: R$ 0,00."
     ),
     version="0.1.0",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

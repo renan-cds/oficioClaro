@@ -86,7 +86,7 @@ chmod +x scripts/ia_up.sh
 ./scripts/ia_up.sh
 ```
 
-Variáveis: `OFICIO_CLARO_AUTO_LLM=1` (padrão), `OFICIO_CLARO_OLLAMA_MODEL=tinyllama`.
+Variáveis: `OFICIO_CLARO_AUTO_LLM=0` na API (busca rápida; use `use_llm: true` no POST para reescrever com Ollama), `OFICIO_CLARO_FAST_SEARCH=0` + `fast: false` no POST para híbrido vetorial, `OFICIO_CLARO_OLLAMA_MODEL=tinyllama`.
 
 ## API e interface
 

@@ -49,4 +49,4 @@ Antes de ampliar além do DO, rode `python scripts/portal_diagnosis.py` e leia [
 
 ## Tamanho esperado
 
-Cerca de **3 edições/semana** (ter/qui/sáb) ⇒ centenas de PDFs por ano. Comece com `--from-year 2020` em saúde/jurídico e expanda após validar disco e tempo de indexação.
+Cerca de **3 edições/semana** (ter/qui/sáb) ⇒ **~150 PDFs/ano**. Escopo mínimo do produto: **`--from-year 2017`** (~1 400 PDFs). Expanda para 2003 só se precisar histórico completo.
