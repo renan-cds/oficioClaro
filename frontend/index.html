@@ -8,6 +8,9 @@
       name="description"
       content="Busca inteligente no Diário Oficial de Bauru (DOM)."
     />
+    <meta name="theme-color" content="#6b4ce6" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/assets/icon-oc.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -32,12 +35,15 @@
     <main class="shell">
       <section class="hero-grid">
         <p class="mode-pill" id="mode-pill">DOM · Bauru</p>
-        <div class="hero-visual" aria-hidden="true">
-          <div class="doc-stack">
-            <span class="doc-sheet"></span>
-            <span class="doc-sheet"></span>
-            <span class="doc-sheet accent"></span>
-          </div>
+        <div class="hero-visual">
+          <img
+            class="hero-mock"
+            src="/design/mobile-mock.jpg"
+            alt="Referência visual do app mobile Ofício Claro"
+            width="280"
+            height="360"
+            loading="lazy"
+          />
         </div>
         <div class="hero-copy">
           <h1>Encontre documentos de forma inteligente</h1>
@@ -87,7 +93,11 @@
     </main>
 
     <footer class="footer">
-      <p>Ofício Claro · Desktop · Custo R$ 0,00 · <a href="/mobile">Abrir visão mobile</a></p>
+      <p>
+        Ofício Claro · Desktop · Custo R$ 0,00 ·
+        <a href="/mobile">Versão mobile</a> ·
+        <a href="/manifest.webmanifest">Instalar PWA</a> (abra no Chrome mobile → “Adicionar à tela inicial”)
+      </p>
     </footer>
 
     <script src="js/pdf.js" defer></script>

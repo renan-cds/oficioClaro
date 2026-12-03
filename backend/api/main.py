@@ -57,3 +57,10 @@ if FRONTEND_DIR.exists():
     @app.get("/mobile")
     def mobile() -> FileResponse:
         return FileResponse(FRONTEND_DIR / "mobile.html")
+
+    @app.get("/manifest.webmanifest")
+    def web_manifest() -> FileResponse:
+        return FileResponse(
+            FRONTEND_DIR / "manifest.webmanifest",
+            media_type="application/manifest+json",
+        )
