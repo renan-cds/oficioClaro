@@ -41,7 +41,8 @@ PDFs oficiais
 ### Modo público simplificado
 
 - Frontend estático (GitHub Pages)
-- Busca determinística / índice exportado quando viável
+- Busca lexical no navegador (`frontend/js/static_search.js`) sobre
+  `frontend/data/search_index.json`, exportado pelo pipeline
 - Sem LLM hospedado
 - Não apresentar como equivalente ao RAG completo
 

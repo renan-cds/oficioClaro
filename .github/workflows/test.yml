@@ -17,6 +17,10 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Pipeline com fixtures
-        run: python scripts/run_pipeline.py --use-fixtures --skip-discovery || true
+        run: |
+          python scripts/run_pipeline.py --use-fixtures --skip-discovery --demo-static-export
+          test -f frontend/data/search_index.json
+      - name: Avaliação etapa 1
+        run: python scripts/run_eval.py
       - name: Pytest
         run: pytest -q

@@ -70,3 +70,5 @@ ocr_cache/
 # Artefatos de build frontend
 node_modules/
 dist/
+frontend/data/**
+!frontend/data/.gitkeep

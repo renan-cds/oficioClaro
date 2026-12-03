@@ -26,6 +26,7 @@ def run(
     force_download: bool = False,
     use_fixtures: bool = False,
     skip_discovery: bool = False,
+    demo_static_export: bool = False,
 ) -> dict:
     steps: dict = {}
     golden_failed = False
@@ -79,14 +80,17 @@ def run(
         except Exception as exc:  # noqa: BLE001
             steps["stage2"] = {"enabled": False, "error": str(exc)}
 
-    if acceptance:
+    if acceptance or demo_static_export:
         from scripts.export_static_index import export_index
 
-        steps["static_export"] = export_index()
+        steps["static_export"] = export_index(demo=demo_static_export and not acceptance)
 
-    status = "ok"
-    if golden_failed or not acceptance or any_failed:
+    if golden_failed or any_failed:
         status = "incomplete"
+    elif not acceptance:
+        status = "pending_acceptance"
+    else:
+        status = "ok"
 
     return {
         "status": status,
@@ -102,14 +106,22 @@ def main() -> None:
     parser.add_argument("--force-download", action="store_true")
     parser.add_argument("--use-fixtures", action="store_true")
     parser.add_argument("--skip-discovery", action="store_true")
+    parser.add_argument(
+        "--demo-static-export",
+        action="store_true",
+        help="Exporta frontend/data mesmo sem acceptance (Pages).",
+    )
     args = parser.parse_args()
     result = run(
         force_download=args.force_download,
         use_fixtures=args.use_fixtures,
         skip_discovery=args.skip_discovery,
+        demo_static_export=args.demo_static_export,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    if result["status"] != "ok" or not result.get("acceptance"):
+    if result["status"] == "incomplete":
+        raise SystemExit(1)
+    if not result.get("acceptance") and not args.demo_static_export:
         raise SystemExit(1)
 
 

@@ -8,6 +8,20 @@
 
   const apiBase = window.OFICIO_CLARO_API || `${window.location.origin}/api/search`;
 
+  (async () => {
+    if (window.OficioClaroSearch?.preferStaticMode?.()) {
+      modePill.textContent = "modo estático";
+      try {
+        const meta = await window.OficioClaroStaticSearch.loadMeta();
+        if (meta.fixture_mode) {
+          modePill.textContent = "demo (fixtures)";
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  })();
+
   function setStatus(message, kind = "loading") {
     statusEl.hidden = !message;
     statusEl.dataset.kind = kind;
@@ -125,7 +139,11 @@
       });
       setStatus("");
       renderResponse(payload);
-      modePill.textContent = payload.mode === "ollama" ? "modo ollama" : "modo local";
+      if (payload.mode === "static") {
+        modePill.textContent = "modo estático";
+      } else {
+        modePill.textContent = payload.mode === "ollama" ? "modo ollama" : "modo local";
+      }
     } catch (error) {
       console.error(error);
       setStatus(

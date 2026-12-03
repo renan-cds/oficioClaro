@@ -108,8 +108,19 @@ pytest -q
 - Sem APIs pagas, créditos promocionais ou free tiers frágeis como dependência
 - PDFs e índices grandes ficam fora do Git
 
+## Implantação completa
+
+```bash
+chmod +x scripts/deploy_all.sh
+./scripts/deploy_all.sh
+```
+
+Gera índice estático em `frontend/data/` (GitHub Pages), roda `run_eval.py` e
+opcionalmente etapa 2 com `OFICIO_CLARO_STAGE2=1`. Ver [implantacao.md](docs/implantacao.md).
+
 ## Documentação
 
 - [Arquitetura](docs/architecture.md)
 - [Decisões](docs/decisions.md)
 - [Avaliação](docs/evaluation.md)
+- [Implantação](docs/implantacao.md)
