@@ -138,6 +138,11 @@ def main() -> None:
     parser.add_argument("--delay", type=float, default=0.35, help="Pausa entre downloads.")
     parser.add_argument("--https-first", action="store_true", help="Tenta HTTPS antes de HTTP.")
     parser.add_argument("--write-merged-sources", action="store_true")
+    parser.add_argument(
+        "--scope",
+        default="do_diario_oficial",
+        help="Escopo em portal_seeds.json (default: do_diario_oficial).",
+    )
     args = parser.parse_args()
 
     report: dict = {"at": datetime.now(timezone.utc).isoformat()}

@@ -39,6 +39,10 @@ python scripts/run_pipeline.py --sources data/sources_merged.json --skip-downloa
 
 Casos-ouro continuam em `data/sources.json`; o merge não remove goldens.
 
+## Escopos no portal
+
+Antes de ampliar além do DO, rode `python scripts/portal_diagnosis.py` e leia [portal_diagnosis.md](portal_diagnosis.md) e `data/catalog/portal_seeds.json` (ex.: `tudo_do`, `tudo_juridico_portal`).
+
 ## Limitação desta cloud
 
 `curl`/VM podem sofrer **timeout SSL** no portal; o harvest precisa rodar **no seu PC** ou em ambiente com acesso estável. A descoberta via listagem mensal já está implementada — basta executar lá.

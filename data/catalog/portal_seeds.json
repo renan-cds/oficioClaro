@@ -1,0 +1,99 @@
+{
+  "municipality": "Bauru",
+  "hosts": ["www2.bauru.sp.gov.br", "www.bauru.sp.gov.br"],
+  "scopes": [
+    {
+      "id": "do_diario_oficial",
+      "label": "Diário Oficial (DO) — edições em PDF",
+      "area": "juridico",
+      "entry_urls": [
+        "https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx",
+        "https://www2.bauru.sp.gov.br/diariooficial/",
+        "https://www.bauru.sp.gov.br/juridico/diariooficial.aspx"
+      ],
+      "listing_params": "?a={year}&m={month}",
+      "file_url_pattern": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/{year}/{month}/do_{yyyymmdd}_{edition}.pdf",
+      "file_url_pattern_special": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/{year}/{month}/do_{yyyymmdd}_especial_{n}.pdf",
+      "listing_line_pattern": "DD/MM/YYYY : edição | Especial N",
+      "harvest_script": "scripts/harvest_dom.py",
+      "oficio_claro": "primary",
+      "notes": "Único corpus alvo da etapa 1–2 do Ofício Claro."
+    },
+    {
+      "id": "juridico_contratos",
+      "label": "Contratos e convênios (portal jurídico)",
+      "area": "juridico",
+      "entry_urls": [
+        "https://www2.bauru.sp.gov.br/juridico/contratos.aspx"
+      ],
+      "listing_params": "?c={org_id}&fv=0&t=1",
+      "file_hint": "Arquivo do Documento: Contrato- formato .pdf",
+      "estimated_volume": "centenas+ (ex.: 811 contratos em uma consulta)",
+      "oficio_claro": "out_of_scope_default",
+      "notes": "PDFs contratuais; não são necessariamente DO. Fase futura se escopo expandir."
+    },
+    {
+      "id": "seplan_legislacoes",
+      "label": "Legislações — SEPLAN (decretos/leis urbanismo)",
+      "area": "seplan",
+      "entry_urls": ["https://www2.bauru.sp.gov.br/seplan/legislacoes.aspx"],
+      "file_hint": "formato .pdf na listagem por ato",
+      "oficio_claro": "supplement",
+      "notes": "PDFs avulsos; podem duplicar atos publicados no DO."
+    },
+    {
+      "id": "financas_legislacoes",
+      "label": "Legislações — Finanças (tributos, IPTU, IN)",
+      "area": "financas",
+      "entry_urls": ["https://www2.bauru.sp.gov.br/financas/legislacoes.aspx"],
+      "file_hint": "Lei/Decreto/IN com link .pdf",
+      "oficio_claro": "supplement",
+      "notes": "Corpus tributário; fora do escopo saúde/DOM inicial."
+    },
+    {
+      "id": "sist_juridico_arquivos2",
+      "label": "Repositório sist_juridico (arquivos2)",
+      "area": "juridico",
+      "entry_urls": [],
+      "file_url_pattern": "https://www.bauru.sp.gov.br/arquivos2/sist_juridico/documentos/leis/lei{n}.pdf",
+      "oficio_claro": "supplement",
+      "notes": "Citado em erratas do DO; sem índice público único mapeado — exige varredura de links."
+    },
+    {
+      "id": "arquivos_static",
+      "label": "Árvore /arquivos/ (estático)",
+      "area": "infra",
+      "entry_urls": ["https://www2.bauru.sp.gov.br/arquivos/"],
+      "oficio_claro": "discovery_only",
+      "notes": "Listagem direta costuma falhar/timeout; subpastas conhecidas via ativos web."
+    },
+    {
+      "id": "scripts_web_assets",
+      "label": "Assets do site (não documentais)",
+      "area": "infra",
+      "path_glob": "/arquivos/scripts_web/",
+      "oficio_claro": "ignore",
+      "notes": "Imagens/CSS; excluir de corpus."
+    }
+  ],
+  "recommended_scopes_oficio_claro": [
+    "do_diario_oficial",
+    "seplan_legislacoes",
+    "financas_legislacoes",
+    "sist_juridico_arquivos2"
+  ],
+  "delimitation_examples": {
+    "tudo_do": ["do_diario_oficial"],
+    "tudo_juridico_portal": [
+      "do_diario_oficial",
+      "juridico_contratos",
+      "seplan_legislacoes",
+      "sist_juridico_arquivos2"
+    ],
+    "tudo_legislacao_pdf": [
+      "seplan_legislacoes",
+      "financas_legislacoes",
+      "sist_juridico_arquivos2"
+    ]
+  }
+}
