@@ -34,7 +34,8 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         snippet = snippet[:219].rstrip() + "…"
 
     doc_id = act.get("document_id")
-    official = act.get("source_url")
+    official_page = act.get("source_url")
+    official_base = official_page.split("#")[0] if official_page else None
     page_num = act.get("page_number")
     mirrored = bool(doc_id and local_pdf_path(doc_id))
     return {
@@ -44,12 +45,12 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         "page_label": page_label,
         "edition_display": edition_display,
         "snippet": snippet,
-        "source_url": official,
-        "official_url": official.split("#")[0] if official else None,
+        "source_url": official_page,
+        "official_url": official_base,
         "viewer_url": viewer_url(
-            document_id=doc_id, source_url=official, page_number=page_num
+            document_id=doc_id, source_url=official_base, page_number=page_num
         ),
-        "download_url": download_url(document_id=doc_id, source_url=official),
+        "download_url": download_url(document_id=doc_id, source_url=official_base),
         "document_id": doc_id,
         "page_number": page,
         "pdf_mirrored": mirrored,
