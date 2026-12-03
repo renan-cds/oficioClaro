@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+data/raw/*.pdf
+data/index/*.db
+data/extracted
+data/processed
+.cursor
+agent-tools
+opt/cursor

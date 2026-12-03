@@ -1,3 +1,17 @@
+<<<<<<< HEAD
+# Pesquisa: infra grátis (Brasil)
+
+**Decisão vigente:** [`infra-decisao.md`](infra-decisao.md) — **Fly.io gru** + GitHub Pages.
+
+| Provedor | Cadastro | BR | Produção Ofício Claro |
+|----------|----------|-----|------------------------|
+| **Fly.io Free** | GitHub + cartão | **gru** | **Escolhido** |
+| Oracle Always Free | Longo / frustrante | SP | Fallback |
+| GitHub Pages | Já tem repo | — | Demo estática |
+| Railway Free | Fácil, sem cartão | Não | RAM/disco insuficiente |
+
+Automação: `fly-deploy` + `OFICIO_DATA_DIR=/data` no volume.
+=======
 # Pesquisa: infra grátis com foco Brasil (referência)
 
 **Decisão vigente:** só [`infra-decisao.md`](infra-decisao.md) — Oracle SP + GitHub Pages.
@@ -33,3 +47,4 @@
 ## Único passo não automatizável
 
 Criação da conta Oracle (verificação antifraude / cartão opcional conforme política OCI). Depois disso, agente ou script segue o runbook sem decisões adicionais.
+>>>>>>> origin/main

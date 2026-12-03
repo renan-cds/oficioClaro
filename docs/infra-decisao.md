@@ -1,5 +1,47 @@
 # Decisão de infraestrutura (IA) — R$ 0, Brasil
 
+<<<<<<< HEAD
+**Atualizado:** Oracle descartado (cadastro penoso). **Nova stack única abaixo.**
+
+## Stack oficial
+
+| Camada | Serviço | Custo | Região |
+|--------|---------|-------|--------|
+| **Produção** API + PDF + SQLite + front | **Fly.io** app `oficio-claro-bauru` | **~R$ 0** (Free plan ~US$ 5/mês de crédito com cartão) | **`gru` (São Paulo)** |
+| Volume persistente | Fly volume `oficio_data` 5 GB | incluso no uso Free até estourar crédito | gru |
+| **Demo estática** | GitHub Pages (`pages.yml`) | R$ 0 | CDN |
+| DNS custom (futuro) | CNAME → `*.fly.dev` ou Cloudflare | R$ 0 | — |
+
+Arquivos: `fly.toml`, `Dockerfile`, [deploy/fly/README.md](../deploy/fly/README.md), workflow `.github/workflows/fly-deploy.yml`.
+
+## Oracle → apenas fallback
+
+Não use por padrão. Só se Fly recusar conta: [deploy/oracle/README.md](../deploy/oracle/README.md).
+
+## Descartado (IA)
+
+| Opção | Motivo |
+|-------|--------|
+| Oracle Always Free | UX de cadastro ruim (pedido explícito) |
+| Railway Free | Sem BR; 0,5 GB volume |
+| GCP e2-micro BR | Grátis só nos EUA |
+| Só Pages | Sem API/PDF espelhado |
+
+## Fluxo (sem decisões)
+
+1. Conta Fly via **GitHub** + cartão (crédito Free).
+2. `fly volumes create` + secret `FLY_API_TOKEN` no repo.
+3. GitHub Actions → **fly-deploy** (manual dispatch).
+4. `fly ssh console` → `harvest_prod.sh` (rede BR na Fly alcança PMB melhor que US).
+
+## Limite conhecido
+
+Volume **5 GB** no Free: MVP e PDFs prioritários; corpus completo 2017+ pode precisar aumentar volume (pago) ou rodar harvest incremental.
+
+## Sucesso
+
+`scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev` verde após deploy + harvest.
+=======
 **Status:** decidido. Não há menu de opções para o produto Ofício Claro.
 
 ## Stack oficial (única)
@@ -51,3 +93,4 @@ Se a Oracle recusar capacidade (“out of host capacity”) por dias: repetir cr
 - Latência de busca `fast` &lt; 1 s na VM
 - `scripts/smoke_api.sh https://IP_OU_DOMINIO` verde
 - Custo recorrente **R$ 0** (monitorar uso só se ativar pay-as-you-go por engano)
+>>>>>>> origin/main

@@ -1,9 +1,11 @@
 """Caminhos canônicos do projeto (local-first, custo R$ 0,00)."""
 
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DATA_DIR = ROOT / "data"
+_DATA_ROOT = os.environ.get("OFICIO_DATA_DIR")
+DATA_DIR = Path(_DATA_ROOT) if _DATA_ROOT else ROOT / "data"
 RAW_DIR = DATA_DIR / "raw"
 EXTRACTED_DIR = DATA_DIR / "extracted"
 PROCESSED_DIR = DATA_DIR / "processed"
