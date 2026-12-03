@@ -28,7 +28,7 @@ class SourceDocument:
     publication_date: str
     source_url: str
     publication_type: str = "DO"
-    role: Literal["golden", "supplement"] = "supplement"
+    role: Literal["golden", "supplement", "catalog"] = "supplement"
     edition: int | None = None
     edition_label: str | None = None
     expected_page_count: int | None = None

@@ -41,6 +41,9 @@ data/processed/**
 !data/processed/.gitkeep
 data/index/**
 !data/index/.gitkeep
+data/catalog/dom_inventory.json
+data/catalog/html/**
+data/sources_merged.json
 *.db
 *.sqlite
 *.sqlite3

@@ -28,6 +28,7 @@ def run(
     skip_discovery: bool = False,
     demo_static_export: bool = False,
     skip_download: bool = False,
+    sources_path: Path | None = None,
 ) -> dict:
     steps: dict = {}
     golden_failed = False
@@ -47,7 +48,7 @@ def run(
         manifest["fixture_mode"] = True
         save_manifest(manifest, RAW_DIR)
     else:
-        dl = download_all(force=force_download)
+        dl = download_all(force=force_download, sources_path=sources_path)
         steps["download"] = dl
         golden_failed = dl.get("golden_failed", False)
         any_failed = dl.get("any_failed", False)
@@ -55,7 +56,7 @@ def run(
     if not skip_discovery:
         steps["discovery"] = str(write_discovery_report())
 
-    steps["extract"] = extract_all()
+    steps["extract"] = extract_all(sources_path=sources_path)
     failed_extract = [x for x in steps["extract"] if x.get("status") == "failed"]
     if failed_extract:
         any_failed = True
@@ -122,6 +123,12 @@ def main() -> None:
         action="store_true",
         help="Usa PDFs já em data/raw/ (ex.: import_official_pdfs.py).",
     )
+    parser.add_argument(
+        "--sources",
+        type=Path,
+        default=None,
+        help="Lista alternativa (ex.: data/sources_merged.json após harvest).",
+    )
     args = parser.parse_args()
     if args.skip_download and args.use_fixtures:
         raise SystemExit("Use apenas um de: --skip-download ou --use-fixtures")
@@ -131,6 +138,7 @@ def main() -> None:
         skip_discovery=args.skip_discovery,
         demo_static_export=args.demo_static_export,
         skip_download=args.skip_download,
+        sources_path=args.sources,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
     if result["status"] == "incomplete":

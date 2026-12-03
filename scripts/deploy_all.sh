@@ -49,6 +49,9 @@ if [[ ! -f frontend/data/search_index.json ]]; then
   python scripts/export_static_index.py --demo
 fi
 
+echo "== Coleta DOM (opcional; rede local) =="
+echo "   python scripts/harvest_dom.py --discover --from-year 2015 --to-year \$(date +%Y)"
+
 echo "== Discovery (opcional) =="
 if [[ "$SKIP_DISCOVERY" != "1" ]]; then
   python -c "from backend.ingestion.discovery import write_discovery_report; write_discovery_report()" || true

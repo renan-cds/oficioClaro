@@ -10,6 +10,8 @@ from typing import Any
 
 import httpx
 
+from backend.ingestion.dom_listing import listing_url, parse_listing_html
+from backend.ingestion.catalog import merge_discoveries
 from backend.paths import ROOT
 
 PORTAL = "https://www2.bauru.sp.gov.br/"
@@ -19,6 +21,24 @@ DO_LINK_RE = re.compile(
 )
 TIMEOUT = httpx.Timeout(30.0, connect=10.0)
 DISCOVERY_PATH = ROOT / "docs" / "discovery.md"
+
+
+def probe_month(year: int, month: int) -> dict[str, Any]:
+    """GET em um mês e registra edições no catálogo quando o HTML vier completo."""
+    url = listing_url(year, month, use_https=True)
+    base = probe_listing(url)
+    html_ok = base.get("status_code") == 200 and not base.get("error")
+    if html_ok:
+        try:
+            response = httpx.get(url, timeout=TIMEOUT, follow_redirects=True)
+            items = parse_listing_html(response.text, listing_year=year, listing_month=month)
+            if items:
+                merge_discoveries([i.to_catalog_item() for i in items])
+                base["catalog_added"] = len(items)
+                base["mechanism"] = "listagem_mensal_dom"
+        except Exception as exc:  # noqa: BLE001
+            base["catalog_error"] = str(exc)
+    return base
 
 
 def probe_listing(listing_url: str | None = None) -> dict[str, Any]:

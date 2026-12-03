@@ -125,6 +125,17 @@ chmod +x scripts/deploy_all.sh
 Gera índice estático em `frontend/data/` (GitHub Pages), roda `run_eval.py` e
 opcionalmente etapa 2 com `OFICIO_CLARO_STAGE2=1`. Ver [implantacao.md](docs/implantacao.md).
 
+## Coleta em massa (corpus histórico)
+
+Veja [docs/harvest.md](docs/harvest.md). Resumo:
+
+```bash
+python scripts/harvest_dom.py --discover --from-year 2015 --to-year 2026
+python scripts/harvest_dom.py --download --max 300
+python scripts/harvest_dom.py --write-merged-sources
+python scripts/run_pipeline.py --sources data/sources_merged.json
+```
+
 ## Documentação
 
 - [Arquitetura](docs/architecture.md)
