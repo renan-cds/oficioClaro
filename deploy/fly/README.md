@@ -9,11 +9,24 @@ Substitui Oracle (cadastro chato). Decisão: [`docs/infra-decisao.md`](../../doc
 - Região **`gru`** (São Paulo).
 - Deploy **100% GitHub Actions** após um secret.
 
-## Setup único (agente ou você — sem escolher provedor)
+## Login no CLI (VM / agente)
 
-1. [fly.io](https://fly.io) → **Sign up with GitHub**.
-2. Adicionar cartão (libera US$ 5/mês no Free — padrão IA aceito).
-3. Na sua máquina ou Codespace (uma vez):
+Depois de logar no site com GitHub:
+
+1. Na VM: `export PATH="$HOME/.fly/bin:$PATH" && flyctl auth login` → abrir o link no Chrome da VM → **Authorize**.
+2. Ou no [dashboard Fly](https://fly.io/dashboard/personal) → **Account** → gerar token de deploy e exportar `FLY_API_TOKEN`.
+
+Automação após auth:
+
+```bash
+./scripts/fly_setup.sh
+```
+
+## Setup único (cartão + app)
+
+1. [fly.io](https://fly.io) → **Sign up with GitHub** (feito).
+2. Adicionar cartão no billing (libera US$ 5/mês no Free).
+3. Alternativa manual:
 
 ```bash
 curl -L https://fly.io/install.sh | sh
