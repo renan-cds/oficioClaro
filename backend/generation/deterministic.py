@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.api.pdf_urls import viewer_url
 from backend.ingestion.metadata import format_edition_display
 from backend.indexing.scope import build_scope_note
 from backend.retrieval.ranking import group_top_evidences, should_return_found
@@ -50,8 +51,13 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         "page_count": item.get("page_count"),
         "excerpt": _excerpt(item.get("text", "")),
         "document_id": item.get("document_id"),
-        "source_url": item.get("pdf_url")
-        or f"{item.get('source_url')}#page={item.get('page_number')}",
+        "source_url": viewer_url(
+            document_id=item.get("document_id"),
+            source_url=item.get("source_url"),
+            page_number=item.get("page_number"),
+        )
+        or item.get("pdf_url")
+        or item.get("source_url"),
         "chunk_ids": [item.get("chunk_id")],
         "revoked": None,
         "revocation_note": None,
