@@ -35,13 +35,15 @@ fi
 
 python scripts/harvest_dom.py --write-merged-sources
 
-python - "$BATCH" "$SOURCES" <<'PY'
+python - "$BATCH" "$SOURCES" "${SKIP_LARGE_MB:-120}" <<'PY'
 import json
+import os
 import sys
 from pathlib import Path
 
 batch = int(sys.argv[1])
 sources_path = Path(sys.argv[2])
+max_mb = int(sys.argv[3])
 data = json.loads(sources_path.read_text(encoding="utf-8"))
 if isinstance(data, list):
     items = data
@@ -51,16 +53,49 @@ else:
     items = []
 raw = Path("/data/raw")
 extracted = Path("/data/extracted")
-pending = []
+skip_log = Path("/data/skipped_large_pdfs.json")
+skip_ids: set[str] = set()
+newly_skipped: list[str] = []
+if skip_log.exists():
+    raw_skip = json.loads(skip_log.read_text()).get("document_ids", [])
+    for entry in raw_skip:
+        if isinstance(entry, str):
+            skip_ids.add(entry)
+        elif isinstance(entry, dict) and entry.get("document_id"):
+            skip_ids.add(entry["document_id"])
+pending: list[tuple[int, str]] = []
 for item in items:
     doc_id = item["document_id"]
+    if doc_id in skip_ids:
+        continue
     pdf = raw / item.get("filename", f"{doc_id}.pdf")
     ex = extracted / f"{doc_id}.json"
-    if pdf.exists() and not ex.exists():
-        pending.append(doc_id)
-subset = pending[:batch]
-Path("/tmp/reindex_batch_ids.json").write_text(json.dumps(subset), encoding="utf-8")
-print(json.dumps({"pending_total": len(pending), "this_batch": len(subset)}, ensure_ascii=False))
+    if not pdf.exists() or ex.exists():
+        continue
+    size = pdf.stat().st_size
+    if size > max_mb * 1024 * 1024:
+        skip_ids.add(doc_id)
+        newly_skipped.append(doc_id)
+        continue
+    pending.append((size, doc_id))
+pending.sort(key=lambda t: t[0])
+ids = [doc_id for _, doc_id in pending[:batch]]
+Path("/tmp/reindex_batch_ids.json").write_text(json.dumps(ids), encoding="utf-8")
+if newly_skipped:
+    skip_log.write_text(
+        json.dumps({"document_ids": sorted(skip_ids)}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+print(
+    json.dumps(
+        {
+            "pending_total": len(pending),
+            "skipped_large": len(skip_ids),
+            "this_batch": len(ids),
+        },
+        ensure_ascii=False,
+    )
+)
 PY
 
 COUNT=$(python -c "import json; print(len(json.load(open('/tmp/reindex_batch_ids.json'))))")
