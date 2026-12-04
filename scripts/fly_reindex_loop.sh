@@ -2,10 +2,21 @@
 # Roda na VM do agente: lotes incrementais na Fly (conta trial ~5 min por boot).
 set -euo pipefail
 
+PIDFILE=/tmp/fly_reindex_loop.pid
+if [ -f "$PIDFILE" ]; then
+  OLD=$(cat "$PIDFILE" 2>/dev/null || true)
+  if [ -n "$OLD" ] && kill -0 "$OLD" 2>/dev/null; then
+    echo "fly_reindex_loop já em execução (pid $OLD); saindo."
+    exit 0
+  fi
+fi
+echo $$ >"$PIDFILE"
+trap 'rm -f "$PIDFILE"' EXIT
+
 LOCK=/tmp/fly_reindex_loop.lock
 exec 9>"$LOCK"
 if ! flock -n 9; then
-  echo "fly_reindex_loop já em execução; saindo."
+  echo "fly_reindex_loop flock ocupado; saindo."
   exit 0
 fi
 
@@ -60,7 +71,7 @@ for round in $(seq 1 "$MAX_ROUNDS"); do
     echo "ssh_fail round $round mode=$MODE: $(echo "$OUT" | tail -3)"
     EXT=$(_poll_extracted)
     echo "round=$round ssh_fail extracted=$EXT at=$(date -Is)" >"$STATUS"
-    sleep 100
+    sleep 75
   fi
 done
 
