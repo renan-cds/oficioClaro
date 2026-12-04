@@ -3,7 +3,7 @@
   "short_name": "OficioClaro",
   "description": "Busca no Diário Oficial de Bauru",
   "lang": "pt-BR",
-  "start_url": "/mobile",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

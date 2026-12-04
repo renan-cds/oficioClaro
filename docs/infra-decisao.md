@@ -31,7 +31,7 @@ Não use por padrão. Só se Fly recusar conta: [deploy/oracle/README.md](../dep
 
 1. Conta Fly via **GitHub** + cartão (crédito Free).
 2. `fly volumes create` + secret `FLY_API_TOKEN` no repo.
-3. GitHub Actions → **fly-deploy** (manual dispatch).
+3. GitHub Actions → **fly-deploy** (push em `main` ou dispatch manual).
 4. `fly ssh console` → `harvest_prod.sh` (rede BR na Fly alcança PMB melhor que US).
 
 ## Limite conhecido
