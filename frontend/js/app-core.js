@@ -3,7 +3,7 @@
  */
 (function () {
   const RECENT_KEY = "oficio_claro_recent";
-  const RECENT_MAX = 3;
+  const RECENT_MAX = 5;
 
   const PIPELINE_STEPS = [
     { id: "understand", label: "Entendendo sua pergunta" },
