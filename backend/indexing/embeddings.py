@@ -65,8 +65,18 @@ def warmup_embedding_index() -> dict[str, Any]:
     """Pré-carrega modelo e matriz de vetores (startup da API)."""
     if not hybrid_search_enabled():
         return {"status": "skipped", "reason": "stage2_disabled"}
+    try:
+        from sentence_transformers import SentenceTransformer  # noqa: F401
+    except ImportError:
+        # Imagem de produção sem requirements-embeddings.txt — busca só FTS5.
+        return {"status": "skipped", "reason": "embeddings_not_installed"}
     if not VECTOR_PATH.exists():
-        return build_vector_index()
+        try:
+            return build_vector_index()
+        except RuntimeError as exc:
+            if "sentence-transformers" in str(exc):
+                return {"status": "skipped", "reason": "embeddings_not_installed"}
+            raise
     _load_model()
     ids, vectors = _load_vector_archive()
     return {"status": "warm", "chunks": len(ids), "dim": int(vectors.shape[1])}
