@@ -6,8 +6,8 @@ cd /app
 export OFICIO_DATA_DIR="${OFICIO_DATA_DIR:-/data}"
 FROM_YEAR="${HARVEST_FROM_YEAR:-2017}"
 TO_YEAR="${HARVEST_TO_YEAR:-$(date +%Y)}"
-BATCH_MAX="${HARVEST_BATCH_MAX:-60}"
-BATCHES="${HARVEST_BATCHES:-8}"
+BATCH_MAX="${HARVEST_BATCH_MAX:-25}"
+BATCHES="${HARVEST_BATCHES:-12}"
 SMOKE_URL="${HARVEST_SMOKE_URL:-http://127.0.0.1:8080}"
 LOG="${OFICIO_DATA_DIR}/harvest_prod.log"
 
@@ -22,7 +22,10 @@ python scripts/harvest_dom.py --discover --from-year "$FROM_YEAR" --to-year "$TO
 
 for n in $(seq 1 "$BATCHES"); do
   echo ">> Download lote $n/$BATCHES (max $BATCH_MAX PDFs)"
-  python scripts/harvest_dom.py --download --max "$BATCH_MAX" --delay 0.35
+  python scripts/harvest_dom.py --download --max "$BATCH_MAX" --delay 0.35 || {
+    echo "WARN: lote $n falhou (memória/rede); seguindo…"
+  }
+  sleep 2
 done
 
 python scripts/harvest_dom.py --write-merged-sources || true
