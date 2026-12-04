@@ -14,11 +14,19 @@ LOG="${OFICIO_DATA_DIR}/harvest_prod.log"
 exec > >(tee -a "$LOG") 2>&1
 echo "=== harvest_prod_fly $(date -Is) FROM=$FROM_YEAR TO=$TO_YEAR ==="
 
-echo ">> Garantir PDFs caso-ouro (sources.json)…"
-python scripts/run_pipeline.py --skip-discovery --force-download || true
+if [ "${SKIP_GOLDEN_DOWNLOAD:-0}" != "1" ]; then
+  echo ">> Garantir PDFs caso-ouro (sources.json)…"
+  python scripts/run_pipeline.py --skip-discovery --force-download || true
+else
+  echo ">> Download caso-ouro ignorado (SKIP_GOLDEN_DOWNLOAD=1)"
+fi
 
-echo ">> Descoberta DOM $FROM_YEAR..$TO_YEAR"
-python scripts/harvest_dom.py --discover --from-year "$FROM_YEAR" --to-year "$TO_YEAR"
+if [ "${SKIP_DISCOVER:-0}" != "1" ]; then
+  echo ">> Descoberta DOM $FROM_YEAR..$TO_YEAR"
+  python scripts/harvest_dom.py --discover --from-year "$FROM_YEAR" --to-year "$TO_YEAR"
+else
+  echo ">> Descoberta ignorada (SKIP_DISCOVER=1)"
+fi
 
 for n in $(seq 1 "$BATCHES"); do
   echo ">> Download lote $n/$BATCHES (max $BATCH_MAX PDFs)"
