@@ -4,8 +4,9 @@ set -euo pipefail
 B64=$(base64 -w0 "$(dirname "$0")/reindex_fly_incremental.sh")
 APP=oficio-claro-bauru
 MID=8ed966eb725628
-BATCH="${REINDEX_BATCH:-8}"
-MAX_ROUNDS="${REINDEX_MAX_ROUNDS:-40}"
+BATCH="${REINDEX_BATCH:-10}"
+INDEX_EVERY="${REINDEX_INDEX_EVERY:-5}"
+MAX_ROUNDS="${REINDEX_MAX_ROUNDS:-50}"
 LOG=/tmp/fly_reindex_loop.log
 
 exec >>"$LOG" 2>&1
@@ -15,7 +16,11 @@ for round in $(seq 1 "$MAX_ROUNDS"); do
   echo "=== ROUND $round $(date -Is) ==="
   flyctl machine start "$MID" -a "$APP" || true
   sleep 22
-  if OUT=$(flyctl ssh console -a "$APP" -C "bash -lc 'echo $B64 | base64 -d > /tmp/reindex_fly_incremental.sh && chmod +x /tmp/reindex_fly_incremental.sh && REINDEX_BATCH=$BATCH /tmp/reindex_fly_incremental.sh && tail -6 /data/reindex_incremental.log'" 2>&1); then
+  SKIP_IDX=1
+  if (( round % INDEX_EVERY == 0 )); then
+    SKIP_IDX=0
+  fi
+  if OUT=$(flyctl ssh console -a "$APP" -C "bash -lc 'echo $B64 | base64 -d > /tmp/reindex_fly_incremental.sh && chmod +x /tmp/reindex_fly_incremental.sh && REINDEX_BATCH=$BATCH SKIP_INDEX=$SKIP_IDX /tmp/reindex_fly_incremental.sh && tail -6 /data/reindex_incremental.log'" 2>&1); then
     echo "$OUT"
     if echo "$OUT" | grep -q "fim completo"; then
       echo "ALL DONE round $round"

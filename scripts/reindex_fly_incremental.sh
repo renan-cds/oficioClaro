@@ -78,8 +78,9 @@ for source in load_sources(sources_path):
 print(json.dumps({"extracted_in_batch": done}))
 PY
 
-echo ">> Chunk + índice (acumulado)"
-python <<'PY'
+if [ "${SKIP_INDEX:-0}" != "1" ]; then
+  echo ">> Chunk + índice (acumulado)"
+  python <<'PY'
 import sys
 
 sys.path.insert(0, "/app")
@@ -91,6 +92,9 @@ print("chunk", process_extracted())
 print("index", build_index())
 print("quality", write_quality_report())
 PY
+else
+  echo ">> Índice adiado (SKIP_INDEX=1)"
+fi
 
-python -c "import json; from pathlib import Path; ex=len(list(Path('${OFICIO_DATA_DIR}/extracted').glob('*.json'))); q=json.loads((Path('${OFICIO_DATA_DIR}/processed/quality_report.json')).read_text()); print('extracted_files=', ex, 'indexed_docs=', len(q.get('indexed_document_ids',[])))"
+python -c "from pathlib import Path; print('extracted_files=', len(list(Path('${OFICIO_DATA_DIR}/extracted').glob('*.json'))))"
 echo "=== fim lote $(date -Is) ==="
