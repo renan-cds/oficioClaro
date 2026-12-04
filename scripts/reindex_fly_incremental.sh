@@ -8,7 +8,30 @@ SOURCES="${OFICIO_DATA_DIR}/sources_merged.json"
 LOG="${OFICIO_DATA_DIR}/reindex_incremental.log"
 
 exec >>"$LOG" 2>&1
-echo "=== reindex_incremental $(date -Is) batch=$BATCH ==="
+echo "=== reindex_incremental $(date -Is) batch=$BATCH INDEX_ONLY=${INDEX_ONLY:-0} SKIP_INDEX=${SKIP_INDEX:-0} ==="
+
+_run_index() {
+  echo ">> Chunk + índice (acumulado)"
+  python <<'PY'
+import sys
+
+sys.path.insert(0, "/app")
+from backend.processing.chunker import process_extracted
+from backend.indexing.database import build_index
+from backend.ingestion.quality_report import write_quality_report
+
+print("chunk", process_extracted())
+print("index", build_index())
+print("quality", write_quality_report())
+PY
+}
+
+if [ "${INDEX_ONLY:-0}" = "1" ]; then
+  _run_index
+  python -c "from pathlib import Path; print('extracted_files=', len(list(Path('${OFICIO_DATA_DIR}/extracted').glob('*.json'))))"
+  echo "=== fim index $(date -Is) ==="
+  exit 0
+fi
 
 python scripts/harvest_dom.py --write-merged-sources
 
@@ -56,7 +79,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "/app")
-from backend.ingestion.catalog import load_sources
+from backend.ingestion.metadata import load_sources
 from backend.ingestion.pdf_extractor import extract_pdf
 from backend.ingestion.downloader import load_manifest
 from backend.paths import RAW_DIR, EXTRACTED_DIR
@@ -79,19 +102,7 @@ print(json.dumps({"extracted_in_batch": done}))
 PY
 
 if [ "${SKIP_INDEX:-0}" != "1" ]; then
-  echo ">> Chunk + índice (acumulado)"
-  python <<'PY'
-import sys
-
-sys.path.insert(0, "/app")
-from backend.processing.chunker import process_extracted
-from backend.indexing.database import build_index
-from backend.ingestion.quality_report import write_quality_report
-
-print("chunk", process_extracted())
-print("index", build_index())
-print("quality", write_quality_report())
-PY
+  _run_index
 else
   echo ">> Índice adiado (SKIP_INDEX=1)"
 fi
