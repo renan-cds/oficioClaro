@@ -20,6 +20,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - name: Deploy (gru)
-        run: flyctl deploy --remote-only --ha=false -a oficio-claro-bauru
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "${FLY_API_TOKEN}" ]; then
+            echo "::warning::FLY_API_TOKEN ausente — configure com scripts/setup_github_fly_secret.sh no seu PC."
+            echo "Deploy ignorado (use flyctl deploy manualmente)."
+            exit 0
+          fi
+          flyctl deploy --remote-only --ha=false -a oficio-claro-bauru

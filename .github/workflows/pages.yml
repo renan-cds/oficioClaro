@@ -34,6 +34,8 @@ jobs:
           test -f frontend/data/search_index.json
       - name: Configurar Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Upload artefato (frontend)
         uses: actions/upload-pages-artifact@v3
         with:
