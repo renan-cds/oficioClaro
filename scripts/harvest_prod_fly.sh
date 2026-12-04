@@ -36,11 +36,15 @@ for n in $(seq 1 "$BATCHES"); do
   sleep 2
 done
 
+MERGED_SOURCES="${OFICIO_DATA_DIR}/sources_merged.json"
 python scripts/harvest_dom.py --write-merged-sources || true
 
 echo ">> Pipeline (índice em $OFICIO_DATA_DIR)"
-python scripts/run_pipeline.py --skip-download --skip-discovery --sources data/sources_merged.json 2>/dev/null \
-  || python scripts/run_pipeline.py --skip-download --skip-discovery
+if [ -f "$MERGED_SOURCES" ]; then
+  python scripts/run_pipeline.py --skip-download --skip-discovery --sources "$MERGED_SOURCES"
+else
+  python scripts/run_pipeline.py --skip-download --skip-discovery
+fi
 
 echo ">> Smoke"
 ./scripts/smoke_api.sh "$SMOKE_URL"
