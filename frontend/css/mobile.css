@@ -169,18 +169,6 @@
   background: #fff;
 }
 
-.mobile-foot {
-  text-align: center;
-  font-size: 0.85rem;
-  color: var(--muted);
-  padding: 1rem;
-}
-
-.mobile-foot a {
-  color: var(--leaf-dark);
-  font-weight: 600;
-}
-
 #screen-ask .query-field {
   margin-bottom: 0.35rem;
 }

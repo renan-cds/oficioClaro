@@ -60,17 +60,6 @@ body {
   position: relative;
 }
 
-.app-narrow .app-header .header-back {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.app-narrow .app-header .header-back[hidden] {
-  display: none !important;
-}
-
 .brand-lockup {
   display: flex;
   align-items: center;

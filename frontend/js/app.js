@@ -16,16 +16,11 @@ document.addEventListener("DOMContentLoaded", () => {
       detail: document.getElementById("screen-detail"),
     };
 
-    const headerBack = document.querySelector(".app-narrow .header-back");
-
     function show(name) {
       Object.entries(screens).forEach(([key, el]) => {
         if (el) el.hidden = key !== name;
       });
       document.body.dataset.screen = name;
-      if (headerBack) {
-        headerBack.hidden = name === "home";
-      }
     }
 
     document.querySelectorAll("[data-back]").forEach((btn) => {
