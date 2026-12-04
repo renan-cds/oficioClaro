@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR" class="layout-desktop">
+<html lang="pt-BR" class="layout-app">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Ofício Claro — Desktop</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ofício Claro</title>
     <meta
       name="description"
       content="Busca inteligente no Diário Oficial de Bauru (DOM)."
@@ -19,86 +19,182 @@
     />
     <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/styles.css" />
+    <link rel="stylesheet" href="css/mobile.css" />
   </head>
-  <body>
+  <body data-screen="home">
     <div class="atmosphere" aria-hidden="true"></div>
 
-    <header class="app-header">
-      <button type="button" class="icon-btn" aria-label="Menu" disabled><span class="icon-label">≡</span></button>
-      <div class="brand-lockup">
-        <span class="brand-mark logo-oc" aria-hidden="true">OC</span>
-        <span class="brand-name">Ofício Claro</span>
-      </div>
-      <a class="icon-btn" href="/mobile" title="Ver layout mobile"><span class="icon-label">Mob</span></a>
-    </header>
-
-    <main class="shell">
-      <section class="hero-grid">
-        <p class="mode-pill" id="mode-pill">DOM · Bauru</p>
-        <div class="hero-visual">
-          <img
-            class="hero-mock"
-            src="/design/mobile-mock.jpg"
-            alt="Referência visual do app mobile Ofício Claro"
-            width="280"
-            height="360"
-            loading="lazy"
-          />
+    <div class="app-wide">
+      <header class="app-header">
+        <button type="button" class="icon-btn" aria-label="Menu" disabled>
+          <span class="icon-label">≡</span>
+        </button>
+        <div class="brand-lockup">
+          <span class="brand-mark logo-oc" aria-hidden="true">OC</span>
+          <span class="brand-name">Ofício Claro</span>
         </div>
-        <div class="hero-copy">
-          <h1>Encontre documentos de forma inteligente</h1>
-          <p class="lede">
-            Pesquise decretos, portarias e atas publicados no Diário Oficial do
-            Município de Bauru — somente fontes oficiais (RAG no DOM).
-          </p>
-          <ul class="feature-list">
-            <li>Busca com IA (opcional)</li>
-            <li>Repositório: DOM desde 2017</li>
-            <li>Link direto ao PDF oficial</li>
-          </ul>
-        </div>
-      </section>
+        <span class="icon-btn icon-btn-spacer" aria-hidden="true"></span>
+      </header>
 
-      <section class="panel search-panel" aria-labelledby="ask-heading">
-        <h2 id="ask-heading" class="panel-title">Qual informação você precisa encontrar?</h2>
-        <form id="search-form" class="search-form" autocomplete="off">
-          <label class="sr-only" for="query">Sua pergunta</label>
-          <textarea
-            id="query"
-            name="query"
-            rows="4"
-            maxlength="500"
-            placeholder="Ex.: decreto que nomeia os membros do Conselho Municipal de Saúde"
-            required
-          ></textarea>
-          <div class="field-meta">
-            <span class="char-hint"><span id="char-count">0</span>/500</span>
+      <main class="shell">
+        <section class="hero-grid">
+          <p class="mode-pill" id="mode-pill">DOM · Bauru</p>
+          <div class="hero-visual" aria-hidden="true">
+            <div class="doc-stack">
+              <span class="doc-sheet"></span>
+              <span class="doc-sheet accent"></span>
+            </div>
           </div>
-          <div class="actions">
-            <button type="submit" id="submit-btn" class="btn-primary">
+          <div class="hero-copy">
+            <h1>Encontre documentos de forma inteligente</h1>
+            <p class="lede">
+              Pesquise decretos, portarias e atas publicados no Diário Oficial do
+              Município de Bauru — somente fontes oficiais (RAG no DOM).
+            </p>
+            <ul class="feature-list">
+              <li>Busca com IA (opcional)</li>
+              <li>Repositório: DOM desde 2017</li>
+              <li>Link direto ao PDF oficial</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="panel search-panel" aria-labelledby="ask-heading">
+          <h2 id="ask-heading" class="panel-title">
+            Qual informação você precisa encontrar?
+          </h2>
+          <form id="search-form" class="search-form" autocomplete="off">
+            <label class="sr-only" for="query">Sua pergunta</label>
+            <textarea
+              id="query"
+              name="query"
+              class="query-field"
+              rows="4"
+              maxlength="500"
+              placeholder="Ex.: decreto que nomeia os membros do Conselho Municipal de Saúde"
+              required
+            ></textarea>
+            <div class="field-meta">
+              <span class="char-hint"><span id="char-count">0</span>/500</span>
+            </div>
+            <div class="actions">
+              <button type="submit" id="submit-btn" class="btn-primary">
+                Buscar documentos
+              </button>
+            </div>
+          </form>
+
+          <div class="recent-block">
+            <p class="recent-label">Buscas recentes</p>
+            <ul id="recent-list" class="recent-list" aria-live="polite"></ul>
+          </div>
+        </section>
+
+        <section id="process-steps" class="process-panel" aria-live="polite" hidden></section>
+        <section id="status" class="status" role="status" aria-live="polite" hidden></section>
+        <section id="results" class="results results-grid" aria-live="polite"></section>
+      </main>
+
+      <footer class="footer">
+        <p>
+          Ofício Claro · Custo R$ 0,00 ·
+          <a href="/manifest.webmanifest">Instalar PWA</a> (Chrome → “Adicionar à tela inicial”)
+        </p>
+      </footer>
+    </div>
+
+    <div class="app-narrow">
+      <div class="phone-frame">
+        <header class="app-header mobile-header">
+          <button type="button" class="icon-btn" data-back="home" aria-label="Voltar">
+            <span class="icon-label">≡</span>
+          </button>
+          <div class="brand-lockup">
+            <span class="brand-mark logo-oc">OC</span>
+            <span class="brand-name">Ofício Claro</span>
+          </div>
+          <span class="icon-btn icon-btn-spacer" aria-hidden="true"></span>
+        </header>
+
+        <section id="screen-home" class="mobile-screen">
+          <div class="hero-mobile">
+            <div class="doc-stack small">
+              <span class="doc-sheet"></span>
+              <span class="doc-sheet accent"></span>
+            </div>
+            <h1>Encontre documentos de forma inteligente</h1>
+            <p>
+              Busque portarias, decretos, atas e regulamentos publicados no DOM de
+              Bauru.
+            </p>
+            <ul class="feature-chips">
+              <li>Busca RAG</li>
+              <li>DOM</li>
+              <li>Fontes oficiais</li>
+            </ul>
+            <button type="button" class="btn-primary full" data-go-search>
               Buscar documentos
             </button>
           </div>
-        </form>
+        </section>
 
-        <div class="recent-block">
+        <section id="screen-ask" class="mobile-screen" hidden>
+          <h2 class="screen-title">Pergunta</h2>
+          <p class="screen-sub">Até 500 caracteres</p>
+          <form id="search-form-mobile" class="search-form" autocomplete="off">
+            <textarea
+              id="query-mobile"
+              class="query-field"
+              rows="5"
+              maxlength="500"
+              placeholder="Qual decreto ou portaria você precisa?"
+              required
+            ></textarea>
+            <p class="char-hint"><span id="char-count-mobile">0</span>/500</p>
+            <button type="submit" id="submit-btn-mobile" class="btn-primary full">
+              Buscar documentos
+            </button>
+          </form>
           <p class="recent-label">Buscas recentes</p>
-          <ul id="recent-list" class="recent-list"></ul>
-        </div>
-      </section>
+          <ul id="recent-list-mobile" class="recent-list compact" aria-live="polite"></ul>
+        </section>
 
-      <section id="process-steps" class="process-panel" aria-live="polite" hidden></section>
-      <section id="status" class="status" role="status" aria-live="polite" hidden></section>
-      <section id="results" class="results results-grid" aria-live="polite"></section>
-    </main>
+        <section id="screen-process" class="mobile-screen" hidden>
+          <h2 class="screen-title">Processamento</h2>
+          <p class="screen-sub">Localizando no Diário Oficial…</p>
+          <div class="loader-orb" aria-hidden="true"></div>
+          <div id="process-steps-mobile" class="process-panel"></div>
+        </section>
 
-    <footer class="footer">
-      <p>
-        Ofício Claro · Desktop · Custo R$ 0,00 ·
-        <a href="/mobile">Versão mobile</a> ·
-        <a href="/manifest.webmanifest">Instalar PWA</a> (abra no Chrome mobile → “Adicionar à tela inicial”)
-      </p>
-    </footer>
+        <section id="screen-results" class="mobile-screen" hidden>
+          <button type="button" class="text-back" data-back="ask">← Nova busca</button>
+          <h2 class="screen-title">Resultados</h2>
+          <div id="results-mobile" class="results mobile-results"></div>
+        </section>
+
+        <section id="screen-detail" class="mobile-screen" hidden>
+          <button type="button" class="text-back" data-back="results">← Voltar</button>
+          <h2 id="detail-title" class="screen-title">Documento</h2>
+          <div class="segmented" role="tablist">
+            <button type="button" class="is-active" data-detail-tab="documento">Documento</button>
+            <button type="button" data-detail-tab="resumo">Resumo com IA</button>
+          </div>
+          <div id="detail-pane-documento" class="detail-pane">
+            <div id="detail-pdf-wrap" class="pdf-viewer-wrap" hidden>
+              <iframe id="detail-pdf-frame" class="pdf-viewer" title="Visualização do PDF"></iframe>
+            </div>
+            <div id="detail-body" class="doc-preview"></div>
+            <p id="detail-pdf-hint" class="hint" hidden></p>
+          </div>
+          <div id="detail-pane-resumo" class="detail-pane hidden">
+            <p id="detail-summary" class="doc-preview muted"></p>
+          </div>
+          <button type="button" id="detail-download" class="btn-primary full">
+            Baixar PDF
+          </button>
+        </section>
+      </div>
+    </div>
 
     <script src="js/pdf.js" defer></script>
     <script src="js/static_search.js" defer></script>

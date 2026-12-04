@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api.routes.documents import router as documents_router
@@ -55,8 +55,8 @@ if FRONTEND_DIR.exists():
         return FileResponse(FRONTEND_DIR / "index.html")
 
     @app.get("/mobile")
-    def mobile() -> FileResponse:
-        return FileResponse(FRONTEND_DIR / "mobile.html")
+    def mobile() -> RedirectResponse:
+        return RedirectResponse(url="/", status_code=302)
 
     @app.get("/manifest.webmanifest")
     def web_manifest() -> FileResponse:

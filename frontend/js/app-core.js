@@ -3,6 +3,7 @@
  */
 (function () {
   const RECENT_KEY = "oficio_claro_recent";
+  const RECENT_MAX = 5;
 
   const PIPELINE_STEPS = [
     { id: "understand", label: "Entendendo sua pergunta" },
@@ -25,7 +26,7 @@
 
   function loadRecent() {
     try {
-      return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").slice(0, 5);
+      return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").slice(0, RECENT_MAX);
     } catch {
       return [];
     }
@@ -34,7 +35,7 @@
   function saveRecent(query) {
     const list = loadRecent().filter((q) => q !== query);
     list.unshift(query);
-    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 5)));
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX)));
   }
 
   function editionLabel(cardOrAct) {
@@ -146,7 +147,7 @@
     const items = loadRecent();
     if (!items.length) {
       container.innerHTML =
-        '<li class="recent-item muted">Decreto do Conselho de Saúde</li>';
+        '<li class="recent-item recent-empty muted">Nenhuma busca recente</li>';
       return;
     }
     container.innerHTML = items
@@ -159,9 +160,6 @@
       btn.addEventListener("click", () => {
         if (!queryInput) return;
         const q = btn.dataset.query || "";
-        if (layout === "mobile" && !window.confirm(`Buscar novamente?\n\n${q}`)) {
-          return;
-        }
         queryInput.value = q;
         if (charCountEl) charCountEl.textContent = String(queryInput.value.length);
       });
