@@ -25,27 +25,15 @@
     <div class="atmosphere" aria-hidden="true"></div>
 
     <div class="app-wide">
-      <header class="app-header">
-        <button type="button" class="icon-btn" aria-label="Menu" disabled>
-          <span class="icon-label">≡</span>
-        </button>
+      <header class="app-header header-brand-only">
         <div class="brand-lockup">
           <span class="brand-mark logo-oc" aria-hidden="true">OC</span>
           <span class="brand-name">Ofício Claro</span>
         </div>
-        <span class="icon-btn icon-btn-spacer" aria-hidden="true"></span>
       </header>
 
       <main class="shell">
-        <section class="hero-grid">
-          <p class="mode-pill" id="mode-pill">DOM · Bauru</p>
-          <div class="hero-visual" aria-hidden="true">
-            <div class="doc-stack">
-              <span class="doc-sheet"></span>
-              <span class="doc-sheet accent"></span>
-            </div>
-          </div>
-          <div class="hero-copy">
+        <section class="hero-copy hero-intro">
             <h1>Encontre documentos de forma inteligente</h1>
             <p class="lede">
               Pesquise decretos, portarias e atas publicados no Diário Oficial do
@@ -56,7 +44,6 @@
               <li>Repositório: DOM desde 2017</li>
               <li>Link direto ao PDF oficial</li>
             </ul>
-          </div>
         </section>
 
         <section class="panel search-panel" aria-labelledby="ask-heading">
@@ -105,15 +92,20 @@
 
     <div class="app-narrow">
       <div class="phone-frame">
-        <header class="app-header mobile-header">
-          <button type="button" class="icon-btn" data-back="home" aria-label="Voltar">
-            <span class="icon-label">≡</span>
+        <header class="app-header mobile-header header-brand-only">
+          <button
+            type="button"
+            class="icon-btn header-back"
+            data-back="home"
+            aria-label="Voltar ao início"
+            hidden
+          >
+            <span class="icon-label">←</span>
           </button>
           <div class="brand-lockup">
             <span class="brand-mark logo-oc">OC</span>
             <span class="brand-name">Ofício Claro</span>
           </div>
-          <span class="icon-btn icon-btn-spacer" aria-hidden="true"></span>
         </header>
 
         <section id="screen-home" class="mobile-screen">
@@ -200,6 +192,8 @@
     <script src="js/static_search.js" defer></script>
     <script src="js/search.js" defer></script>
     <script src="js/app-core.js" defer></script>
+    <span id="mode-pill" class="sr-only" aria-live="polite">DOM · Bauru</span>
+
     <script src="js/app.js" defer></script>
   </body>
 </html>
