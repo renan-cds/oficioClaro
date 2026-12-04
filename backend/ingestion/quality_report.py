@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.ingestion.downloader import load_manifest
-from backend.ingestion.metadata import load_sources
+from backend.ingestion.catalog import load_all_sources
 from backend.paths import EXTRACTED_DIR, PROCESSED_DIR, RAW_DIR, TESTS_DIR
 
 
@@ -29,7 +29,7 @@ def build_quality_report(*, extracted_dir: Path | None = None) -> dict[str, Any]
     }
 
     indexed_ids: list[str] = []
-    for source in load_sources():
+    for source in load_all_sources():
         doc_path = extracted / f"{source.document_id}.json"
         if doc_path.exists():
             indexed_ids.append(source.document_id)
@@ -87,6 +87,8 @@ def build_quality_report(*, extracted_dir: Path | None = None) -> dict[str, Any]
         for item in manifest.get("documents", {}).values()
         if isinstance(item, dict) and item.get("status") == "failed"
     ]
+
+    from backend.ingestion.metadata import load_sources
 
     for source in load_sources():
         if source.is_golden and source.document_id not in golden_manifest:
