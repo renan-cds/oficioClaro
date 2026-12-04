@@ -96,24 +96,23 @@ def build_deterministic_response(
             "clarification_prompt": "Reformule a consulta restringindo ao município de Bauru.",
         }
 
-    if VAGUE_RE.search(question.strip()) or len(question.strip()) < 20:
-        return {
-            "status": "needs_clarification",
-            "answer": (
-                "A consulta está ampla demais para localizar um ato específico. "
-                "Informe assunto, tipo de ato, período aproximado ou palavras-chave."
-            ),
-            "acts": [],
-            "confidence": "none",
-            "refusal_reason": "vague_query",
-            "scope_note": scope,
-            "clarification_prompt": (
-                "Ex.: 'portaria da sala de situação das arboviroses' "
-                "ou 'decreto de nomeação do Conselho Municipal de Saúde'."
-            ),
-        }
-
     if not evidences:
+        if VAGUE_RE.search(question.strip()) or len(question.strip()) < 12:
+            return {
+                "status": "needs_clarification",
+                "answer": (
+                    "A consulta está ampla demais para localizar um ato específico. "
+                    "Informe assunto, tipo de ato, período aproximado ou palavras-chave."
+                ),
+                "acts": [],
+                "confidence": "none",
+                "refusal_reason": "vague_query",
+                "scope_note": scope,
+                "clarification_prompt": (
+                    "Ex.: 'portaria da sala de situação das arboviroses' "
+                    "ou 'decreto de nomeação do Conselho Municipal de Saúde'."
+                ),
+            }
         return {
             "status": "not_found",
             "answer": (
