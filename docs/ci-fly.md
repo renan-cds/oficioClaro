@@ -20,6 +20,22 @@ Commits feitos pelo agente (`cursoragent@cursor.com`) **podem não disparar** Gi
 1. Confira em **Actions** se rodou `test` / `fly-deploy`.
 2. Se não rodou, use **Run workflow** em `fly-deploy` (branch `main`), ou faça um push/merge pela sua conta (`gh`/`git` local).
 
+## GitHub Pages (demo estática)
+
+O workflow `pages` exige **uma vez** no repositório:
+
+**Settings → Pages → Build and deployment → Source: GitHub Actions**
+
+(O token do CI não consegue criar o site automaticamente neste repo.)
+
+## Harvest na Fly (índice real)
+
+```bash
+flyctl ssh console -a oficio-claro-bauru -C 'bash -lc "/app/scripts/harvest_prod_fly.sh"'
+```
+
+Log no volume: `/data/harvest_prod.log`
+
 ## Produção manual (fallback)
 
 ```bash
