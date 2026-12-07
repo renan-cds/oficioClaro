@@ -34,7 +34,7 @@ CASES = json.loads(
 )
 
 
-def _http_json(method: str, url: str, body: dict | None = None, timeout: int = 120) -> dict:
+def _http_json(method: str, url: str, body: dict | None = None, timeout: int = 180) -> dict:
     data = None
     headers = {"Accept": "application/json"}
     if body is not None:
