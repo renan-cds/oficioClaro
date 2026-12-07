@@ -1,0 +1,184 @@
+"""Política única de relevância (PMB + pós-filtro FTS)."""
+
+from __future__ import annotations
+
+import os
+import re
+import unicodedata
+from typing import Any
+
+STOPWORDS = frozenset(
+    {
+        "dos",
+        "das",
+        "nos",
+        "nas",
+        "que",
+        "para",
+        "com",
+        "por",
+        "uma",
+        "uns",
+        "the",
+        "de",
+        "da",
+        "do",
+        "em",
+        "no",
+        "na",
+        "ao",
+        "aos",
+        "as",
+        "os",
+        "um",
+    }
+)
+
+GENERIC_LEGAL = frozenset(
+    {
+        "exoneracao",
+        "nomeacao",
+        "designacao",
+        "portaria",
+        "decreto",
+        "lei",
+        "servidor",
+        "servidora",
+        "funcionario",
+        "funcionaria",
+        "ato",
+        "publicacao",
+        "diario",
+        "oficial",
+        "municipal",
+        "secretaria",
+        "comissao",
+        "pedido",
+        "contrato",
+        "pregao",
+        "edital",
+        "resolucao",
+        "homologacao",
+        "autorizacao",
+        "concessao",
+        "aposentadoria",
+        "licenca",
+        "afastamento",
+        "promocao",
+        "remocao",
+        "transferencia",
+    }
+)
+
+POLICY_NAME = "distinctive_tokens"
+
+
+def match_strict() -> bool:
+    return os.getenv("OFICIO_MATCH_STRICT", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+
+
+def normalize(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text or "")
+    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+    return re.sub(r"\s+", " ", stripped).strip().lower()
+
+
+def query_tokens(question: str) -> list[str]:
+    return [
+        w
+        for w in normalize(question).split()
+        if len(w) > 2 and w not in STOPWORDS
+    ]
+
+
+def distinctive_tokens(question: str) -> list[str]:
+    return [t for t in query_tokens(question) if t not in GENERIC_LEGAL]
+
+
+def classify_token(token: str) -> str:
+    t = normalize(token)
+    if t in STOPWORDS or len(t) <= 2:
+        return "STOP"
+    if t in GENERIC_LEGAL:
+        return "GENERIC_LEGAL"
+    return "DISTINCTIVE"
+
+
+def score_hit(query: str, text: str) -> float:
+    """
+    Score 0–1: prioriza tokens distintivos; genéricos pesam menos.
+    """
+    tokens = query_tokens(query)
+    if not tokens:
+        return 0.0
+    blob = normalize(text)
+    if not blob:
+        return 0.0
+    distinctive = [t for t in tokens if t not in GENERIC_LEGAL]
+    generic = [t for t in tokens if t in GENERIC_LEGAL]
+    dist_hits = sum(1 for t in distinctive if t in blob)
+    gen_hits = sum(1 for t in generic if t in blob)
+    if distinctive:
+        base = dist_hits / len(distinctive)
+        bonus = 0.15 * (gen_hits / max(1, len(generic))) if generic else 0.0
+        return min(1.0, base + bonus)
+    return gen_hits / len(tokens)
+
+
+def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:
+    """True se o trecho satisfaz a política (todos DISTINCTIVE no mesmo texto)."""
+    use_strict = match_strict() if strict is None else strict
+    distinctive = distinctive_tokens(query)
+    blob = normalize(text)
+    if not blob:
+        return False
+    if len(distinctive) >= 2:
+        if all(t in blob for t in distinctive):
+            return True
+        if not use_strict:
+            anchor = max(distinctive, key=len)
+            return len(anchor) >= 5 and anchor in blob
+        # Modo estrito: ainda aceita âncora longa (sobrenome) se todos falharem.
+        anchor = max(distinctive, key=len)
+        if len(anchor) >= 5 and anchor in blob:
+            return True
+        return False
+    tokens = query_tokens(query)
+    if len(tokens) >= 2:
+        return all(t in blob for t in tokens)
+    if len(tokens) == 1:
+        return tokens[0] in blob
+    return True
+
+
+def filter_hits_by_policy(
+    query: str,
+    hits: list[dict[str, Any]],
+    *,
+    text_key: str = "excerpt",
+    strict: bool | None = None,
+) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for hit in hits:
+        text = f"{hit.get(text_key) or ''} {hit.get('title') or ''}"
+        if text_matches_policy(query, text, strict=strict):
+            out.append(hit)
+    return out
+
+
+def rank_hits_by_policy(
+    query: str,
+    hits: list[dict[str, Any]],
+    *,
+    text_key: str = "excerpt",
+) -> list[dict[str, Any]]:
+    def key(hit: dict[str, Any]) -> tuple[float, int]:
+        text = f"{hit.get(text_key) or ''} {hit.get('title') or ''}"
+        return (score_hit(query, text), -int(hit.get("rank") or 0))
+
+    ranked = sorted(hits, key=key, reverse=True)
+    return filter_hits_by_policy(query, ranked, text_key=text_key)

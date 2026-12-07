@@ -28,6 +28,17 @@ RESULT_ITEM_RE = re.compile(
     r"(?P<body>.*?)(?=<br\s*/?>\s*<br|<b>\s*\d+\.\)|</p>|$)",
     re.IGNORECASE | re.DOTALL,
 )
+# Fallback: link PDF + label sem exigir corpo entre <br>
+RESULT_ITEM_LOOSE_RE = re.compile(
+    r"<b>\s*(\d+)\.\)\s*"
+    r"<a\s+href=['\"](?P<href>[^'\"]+\.pdf)['\"]>(?P<label>[^<]+)</a>\s*</b>"
+    r"(?P<body>.*?)(?=<b>\s*\d+\.\)|</div>|</td>|$)",
+    re.IGNORECASE | re.DOTALL,
+)
+PAGE_IN_BODY_RE = re.compile(
+    r"(?:p[aá]gina|pag\.?|p\.)\s*(\d{1,4})",
+    re.IGNORECASE,
+)
 SUMMARY_RE = re.compile(
     r"resultSummary[^>]*>.*?Retornados\s+(\d+)\s+Resultados",
     re.IGNORECASE | re.DOTALL,
@@ -77,34 +88,58 @@ def _strip_tags(value: str) -> str:
     return re.sub(r"\s+", " ", unescape(text)).strip()
 
 
+def _hit_from_match(match: re.Match[str], *, term: str) -> dict[str, Any]:
+    url = urljoin(PORTAL_HOST, match.group("href"))
+    label = _strip_tags(match.group("label"))
+    body = _strip_tags(match.group("body") or "")
+    raw_excerpt = f"{label}. {body}" if body else label
+    excerpt = excerpt_around_query(raw_excerpt, term)
+    page_number = None
+    page_match = PAGE_IN_BODY_RE.search(body)
+    if page_match:
+        page_number = int(page_match.group(1))
+        if page_number and "#page=" not in url:
+            url = f"{url}#page={page_number}"
+    return {
+        "source": "pmb_portal",
+        "source_url": url,
+        "title": label,
+        "excerpt": excerpt,
+        "edition": None,
+        "edition_label": label,
+        "page_number": page_number,
+        "rank": int(match.group(1)),
+        "provenance": "pmb",
+    }
+
+
 def parse_pmb_result_html(html: str, *, term: str) -> list[dict[str, Any]]:
-    """Extrai hits com link PDF a partir da página de resultados."""
+    """Extrai hits com link PDF a partir da página de resultados (parser v2)."""
     hits: list[dict[str, Any]] = []
     summary = SUMMARY_RE.search(html)
     expected = int(summary.group(1)) if summary else None
 
     for match in RESULT_ITEM_RE.finditer(html):
-        url = urljoin(PORTAL_HOST, match.group("href"))
-        label = _strip_tags(match.group("label"))
-        body = _strip_tags(match.group("body"))
-        raw_excerpt = f"{label}. {body}" if body else label
-        excerpt = excerpt_around_query(raw_excerpt, term)
-        hits.append(
-            {
-                "source": "pmb_portal",
-                "source_url": url,
-                "title": label,
-                "excerpt": excerpt,
-                "edition": None,
-                "edition_label": label,
-                "page_number": None,
-                "rank": int(match.group(1)),
-            }
-        )
-    if expected is not None and len(hits) != expected:
-        # Mantém o que foi parseado; contagem oficial fica no metadado.
-        pass
-    return hits
+        hits.append(_hit_from_match(match, term=term))
+
+    if not hits:
+        for match in RESULT_ITEM_LOOSE_RE.finditer(html):
+            hits.append(_hit_from_match(match, term=term))
+
+    # Deduplica por URL
+    seen: set[str] = set()
+    unique: list[dict[str, Any]] = []
+    for hit in hits:
+        key = (hit.get("source_url") or "").split("#")[0]
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(hit)
+
+    if expected is not None:
+        for hit in unique:
+            hit["portal_expected_count"] = expected
+    return unique
 
 
 def pmb_hits_as_evidences(
@@ -166,10 +201,14 @@ def search_pmb_portal(
         second = http.post(DOM_URL, data=payload)
         second.raise_for_status()
         hits = parse_pmb_result_html(second.text, term=term)
+        expected = None
+        if hits and hits[0].get("portal_expected_count") is not None:
+            expected = hits[0]["portal_expected_count"]
         return {
             "status": "ok" if hits else "empty",
             "term": term,
             "hit_count": len(hits),
+            "portal_expected_count": expected,
             "hits": hits,
             "portal_url": DOM_URL,
         }

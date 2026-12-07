@@ -40,6 +40,14 @@ def _is_portal_mirror_act(act: dict[str, Any]) -> bool:
     return bool(chunk_ids) and str(chunk_ids[0]).startswith("pmb|")
 
 
+def act_provenance(act: dict[str, Any]) -> str:
+    if act.get("provenance") in ("pmb", "local"):
+        return str(act["provenance"])
+    if act.get("mirror_source") == "pmb_portal" or _is_portal_mirror_act(act):
+        return "pmb"
+    return "local"
+
+
 def validate_portal_act(act: dict[str, Any]) -> dict[str, Any]:
     """Ato vindo do portal PMB ao vivo — sem entrada no SQLite local."""
     url = (act.get("source_url") or "").split("#")[0]
@@ -51,6 +59,7 @@ def validate_portal_act(act: dict[str, Any]) -> dict[str, Any]:
     validated = dict(act)
     validated["source_url"] = act.get("source_url") or url
     validated["mirror_source"] = "pmb_portal"
+    validated["provenance"] = "pmb"
     return validated
 
 
@@ -64,7 +73,7 @@ def validate_act(
 
     Rejeita número de ato ausente das evidências/metadados validados.
     """
-    if _is_portal_mirror_act(act):
+    if act_provenance(act) == "pmb" or _is_portal_mirror_act(act):
         return validate_portal_act(act)
 
     owns_conn = conn is None

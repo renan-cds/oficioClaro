@@ -52,9 +52,16 @@
             "type": ["boolean", "null"],
             "description": "Somente true se houver evidência no corpus."
           },
-          "revocation_note": { "type": ["string", "null"] }
+          "revocation_note": { "type": ["string", "null"] },
+          "provenance": {
+            "type": ["string", "null"],
+            "enum": ["pmb", "local", null],
+            "description": "Origem da evidência: portal PMB ao vivo ou índice espelhado."
+          },
+          "mirror_source": { "type": ["string", "null"] },
+          "edition_label": { "type": ["string", "null"] }
         },
-        "additionalProperties": false
+        "additionalProperties": true
       }
     },
     "confidence": {
@@ -66,7 +73,14 @@
       "type": ["string", "null"],
       "description": "Escopo efetivamente pesquisado (ex.: DOM Bauru, 3 edições)."
     },
-    "clarification_prompt": { "type": ["string", "null"] }
+    "clarification_prompt": { "type": ["string", "null"] },
+    "sources_used": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Fontes consultadas: pmb_portal, local_index."
+    },
+    "match_policy": { "type": ["string", "null"] },
+    "mode": { "type": ["string", "null"] }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

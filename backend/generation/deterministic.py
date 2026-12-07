@@ -64,6 +64,8 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         "chunk_ids": [item.get("chunk_id")],
         "revoked": None,
         "revocation_note": None,
+        "provenance": item.get("provenance")
+        or ("pmb" if item.get("extraction_method") == "pmb_portal" else "local"),
     }
 
 

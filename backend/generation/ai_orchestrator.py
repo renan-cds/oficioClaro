@@ -1,4 +1,4 @@
-"""Orquestração IA: retrieval + LLM local + validação (sem inventar fatos)."""
+"""Orquestração IA: retrieval unificado + LLM local + validação."""
 
 from __future__ import annotations
 
@@ -31,8 +31,8 @@ def _polish_is_safe(draft: dict[str, Any], polished: str) -> bool:
             return False
     return True
 
+
 from backend.generation.deterministic import build_deterministic_response
-from backend.retrieval.query_parse import effective_search_limit, parse_query_filters
 from backend.generation.llm import (
     LLMUnavailableError,
     generate_with_ollama,
@@ -41,10 +41,7 @@ from backend.generation.llm import (
     polish_answer_with_ollama,
 )
 from backend.generation.response_validator import validate_response
-from backend.ingestion.pmb_search import pmb_hits_as_evidences, search_pmb_portal
-from backend.retrieval.hybrid_search import search_hybrid
-from backend.retrieval.locate import locate_as_evidences
-from backend.retrieval.pmb_augment import rank_pmb_hits, should_query_pmb_portal
+from backend.retrieval.retrieve import retrieve
 
 
 def generate_search_response(
@@ -55,52 +52,16 @@ def generate_search_response(
     fast_search: bool = False,
     **filters: Any,
 ) -> dict[str, Any]:
-    parsed = parse_query_filters(question, filters)
-    search_limit = effective_search_limit(
-        limit, is_protocol_number=bool(parsed.get("is_protocol_number"))
+    bag = retrieve(
+        question,
+        limit=limit,
+        fast_search=fast_search,
+        municipality=filters.get("municipality", "Bauru"),
+        edition=filters.get("edition"),
+        year=filters.get("year"),
     )
-    search_filters = {
-        k: parsed[k]
-        for k in ("municipality", "edition", "year")
-        if parsed.get(k) is not None
-    }
-    proto = bool(parsed.get("is_protocol_number"))
-    if proto:
-        evidences = locate_as_evidences(
-            parsed["query"],
-            limit=search_limit,
-            municipality=search_filters.get("municipality"),
-        )
-    else:
-        evidences = search_hybrid(
-            parsed["query"],
-            limit=search_limit,
-            fast_search=fast_search,
-            relax_score_gap=False,
-            **search_filters,
-        )
-
-    pmb_mode = False
-    if should_query_pmb_portal(
-        question, evidences, is_protocol_number=proto
-    ):
-        pmb_payload = search_pmb_portal(question.strip())
-        if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
-            ranked = rank_pmb_hits(question.strip(), pmb_payload["hits"])
-            if ranked:
-                pmb_cap = min(50, max(search_limit, limit, 20))
-                pmb_ev = pmb_hits_as_evidences(
-                    ranked,
-                    limit=pmb_cap,
-                    municipality=search_filters.get("municipality") or "Bauru",
-                )
-                if pmb_ev:
-                    evidences = pmb_ev
-                    pmb_mode = True
-            else:
-                # Portal listou itens, mas nenhum trecho contém os termos distintivos.
-                evidences = []
-                pmb_mode = True
+    evidences = bag["evidences"]
+    pmb_mode = "pmb_portal" in bag.get("sources_used", [])
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
@@ -135,20 +96,44 @@ def generate_search_response(
             pass
 
     validated = validate_response(raw)
-    if pmb_mode and mode == "deterministic":
+    validated["sources_used"] = bag.get("sources_used", [])
+    validated["match_policy"] = bag.get("match_policy")
+    validated["query_kind"] = bag.get("kind")
+    validated["pmb_raw_count"] = bag.get("pmb_raw_count", 0)
+    validated["pmb_after_filter"] = bag.get("pmb_after_filter", 0)
+    validated["local_hit_count"] = bag.get("local_hit_count", 0)
+    validated["duration_ms"] = bag.get("duration_ms")
+
+    if bag.get("refusal_reason") == "pmb_no_distinctive_match":
+        validated["mode"] = "search_pmb"
+        validated["status"] = "not_found"
+        validated["acts"] = []
+        validated["confidence"] = "none"
+        validated["refusal_reason"] = "pmb_no_distinctive_match"
+        validated["answer"] = (
+            f"O portal da PMB não devolveu nenhum trecho com todos os termos "
+            f"identificadores de “{question.strip()}” (evitamos mostrar homônimos). "
+            "Confira a grafia do nome ou busque no site oficial do DOM."
+        )
+    elif pmb_mode and mode == "deterministic":
         validated["mode"] = "search_pmb"
         n = len(validated.get("acts") or [])
-        validated["answer"] = (
-            f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
-            f"para “{question.strip()}” (listagem do site). "
-            "Links abrem o PDF oficial da prefeitura."
-        )
-        if n > 1:
-            validated["status"] = "ambiguous"
-        elif n == 1:
-            validated["status"] = "found"
+        if n:
+            validated["answer"] = (
+                f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
+                f"para “{question.strip()}” (listagem do site). "
+                "Links abrem o PDF oficial da prefeitura."
+            )
+            validated["status"] = "ambiguous" if n > 1 else "found"
+        else:
+            validated["status"] = "not_found"
+            validated["refusal_reason"] = bag.get("refusal_reason") or "no_evidence"
+    elif bag.get("refusal_reason") == "pmb_unavailable" and not evidences:
+        validated["refusal_reason"] = "pmb_unavailable"
+        validated["mode"] = mode
     else:
         validated["mode"] = mode
+
     validated["evidences_preview"] = [
         {
             "chunk_id": item.get("chunk_id"),
@@ -157,6 +142,7 @@ def generate_search_response(
             "edition_label": item.get("edition_label"),
             "page_number": item.get("page_number"),
             "score": item.get("score"),
+            "provenance": item.get("provenance"),
         }
         for item in evidences[:5]
     ]
