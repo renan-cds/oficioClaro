@@ -27,6 +27,15 @@ def enrich_enabled() -> bool:
     )
 
 
+def enrich_download_enabled() -> bool:
+    """Baixa PDF oficial sob demanda se não estiver em data/raw (R$ 0, limite baixo)."""
+    return os.getenv("OFICIO_PMB_ENRICH_DOWNLOAD", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+
+
 def document_id_from_pdf_url(url: str) -> str | None:
     path = unquote(urlparse(url).path)
     name = Path(path).name
@@ -50,8 +59,43 @@ def _load_extracted_pages(document_id: str) -> list[dict[str, Any]]:
     return list(data.get("pages") or [])
 
 
-def _scan_pdf_pages(document_id: str, *, max_pages: int = 80) -> list[dict[str, Any]]:
+def _ensure_pdf(document_id: str, url: str) -> Path | None:
     pdf = RAW_DIR / f"{document_id}.pdf"
+    if pdf.is_file():
+        return pdf
+    if not enrich_download_enabled():
+        return None
+    try:
+        import httpx
+    except ImportError:
+        return None
+    try:
+        with httpx.Client(timeout=90.0, follow_redirects=True) as client:
+            resp = client.get(url.split("#")[0])
+            resp.raise_for_status()
+            if not resp.content.startswith(b"%PDF"):
+                return None
+            RAW_DIR.mkdir(parents=True, exist_ok=True)
+            pdf.write_bytes(resp.content)
+            logger.info("enrich downloaded %s (%s bytes)", document_id, len(resp.content))
+            return pdf
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("enrich download fail %s: %s", document_id, exc)
+        return None
+
+
+def _scan_pdf_pages(
+    document_id: str,
+    *,
+    url: str | None = None,
+    max_pages: int = 80,
+) -> list[dict[str, Any]]:
+    pdf = RAW_DIR / f"{document_id}.pdf"
+    if not pdf.is_file() and url:
+        pdf_path = _ensure_pdf(document_id, url)
+        if not pdf_path:
+            return []
+        pdf = pdf_path
     if not pdf.is_file():
         return []
     try:
@@ -104,7 +148,7 @@ def enrich_hit_from_local(query: str, hit: dict[str, Any]) -> dict[str, Any] | N
         return None
     pages = _load_extracted_pages(doc_id)
     if not pages:
-        pages = _scan_pdf_pages(doc_id)
+        pages = _scan_pdf_pages(doc_id, url=url)
     if not pages:
         return None
     page = find_matching_page(query, pages)
@@ -128,19 +172,32 @@ def enrich_pmb_hits(
     query: str,
     hits: list[dict[str, Any]],
     *,
-    max_scan: int = 15,
+    max_scan: int = 12,
+    max_downloads: int = 5,
 ) -> list[dict[str, Any]]:
     """Percorre hits crus do portal e devolve só os que passam no match após enrich."""
     if not enrich_enabled() or not hits:
         return []
     found: list[dict[str, Any]] = []
+    downloads = 0
     for hit in hits[:max_scan]:
         # Já casa no HTML?
         body = f"{hit.get('excerpt') or ''} {hit.get('title') or ''}"
         if text_matches_policy(query, body):
             found.append(hit)
             continue
+        doc_id = document_id_from_pdf_url(hit.get("source_url") or "")
+        will_download = bool(
+            doc_id
+            and enrich_download_enabled()
+            and not (RAW_DIR / f"{doc_id}.pdf").is_file()
+            and not (EXTRACTED_DIR / f"{doc_id}.json").is_file()
+        )
+        if will_download and downloads >= max_downloads:
+            continue
         enriched = enrich_hit_from_local(query, hit)
+        if will_download:
+            downloads += 1
         if enriched:
             found.append(enriched)
             logger.info(
@@ -148,4 +205,7 @@ def enrich_pmb_hits(
                 enriched.get("document_id"),
                 enriched.get("page_number"),
             )
+            # Achou um match forte — suficiente para a maioria das consultas por nome.
+            if len(found) >= 3:
+                break
     return found

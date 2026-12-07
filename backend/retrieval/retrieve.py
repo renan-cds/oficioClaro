@@ -12,6 +12,7 @@ from backend.retrieval.hybrid_search import search_hybrid
 from backend.retrieval.locate import locate_as_evidences
 from backend.retrieval.match_policy import (
     POLICY_NAME,
+    distinctive_tokens,
     normalize,
     text_matches_policy,
 )
@@ -176,6 +177,24 @@ def retrieve(
                 if not ranked:
                     stage("pmb_enrich")
                     ranked = enrich_pmb_hits(question.strip(), raw_hits)
+                    # Segunda passagem: buscar só pelo sobrenome/âncora no portal
+                    # (HTML da frase completa muitas vezes omite o nome no trecho).
+                    if not ranked:
+                        anchors = distinctive_tokens(question)
+                        if anchors:
+                            anchor = max(anchors, key=len)
+                            if len(anchor) >= 5:
+                                stage("pmb_anchor", {"anchor": anchor})
+                                alt = search_pmb_portal(anchor)
+                                if alt.get("status") == "ok" and alt.get("hits"):
+                                    ranked = enrich_pmb_hits(
+                                        question.strip(), alt["hits"]
+                                    )
+                                    if not ranked:
+                                        ranked = rank_pmb_hits(
+                                            question.strip(), alt["hits"]
+                                        )
+                                    pmb_raw = max(pmb_raw, len(alt["hits"]))
                     enriched_count = sum(
                         1 for h in ranked if h.get("enriched")
                     )
