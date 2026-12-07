@@ -29,6 +29,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         DROP TABLE IF EXISTS chunks_fts;
+        DROP TABLE IF EXISTS identifiers;
         DROP TABLE IF EXISTS chunks;
         DROP TABLE IF EXISTS documents;
 
@@ -72,6 +73,17 @@ def init_schema(conn: sqlite3.Connection) -> None:
             content_rowid='rowid',
             tokenize='unicode61 remove_diacritics 2'
         );
+
+        CREATE TABLE identifiers (
+            identifier_id TEXT PRIMARY KEY,
+            document_id TEXT NOT NULL REFERENCES documents(document_id),
+            page_number INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            value_raw TEXT NOT NULL,
+            value_norm TEXT NOT NULL
+        );
+        CREATE INDEX idx_identifiers_norm ON identifiers(value_norm);
+        CREATE INDEX idx_identifiers_doc_page ON identifiers(document_id, page_number);
         """
     )
     conn.commit()
@@ -81,6 +93,7 @@ def clear_index(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         DELETE FROM chunks_fts;
+        DELETE FROM identifiers;
         DELETE FROM chunks;
         DELETE FROM documents;
         """
@@ -108,6 +121,43 @@ def upsert_document(conn: sqlite3.Connection, document: dict[str, Any]) -> None:
             document["page_count"],
         ),
     )
+
+
+def insert_identifiers(
+    conn: sqlite3.Connection, rows: Iterable[dict[str, Any]]
+) -> int:
+    count = 0
+    for row in rows:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO identifiers (
+                identifier_id, document_id, page_number, kind, value_raw, value_norm
+            ) VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                row["identifier_id"],
+                row["document_id"],
+                row["page_number"],
+                row["kind"],
+                row["value_raw"],
+                row["value_norm"],
+            ),
+        )
+        count += 1
+    return count
+
+
+def rebuild_identifiers_from_extracted(
+    conn: sqlite3.Connection, extracted_dir: Path
+) -> int:
+    from backend.processing.identifiers import identifiers_for_document
+
+    total = 0
+    for path in sorted(extracted_dir.glob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        batch = list(identifiers_for_document(document))
+        total += insert_identifiers(conn, batch)
+    return total
 
 
 def insert_chunks(conn: sqlite3.Connection, chunks: Iterable[dict[str, Any]]) -> int:
@@ -197,12 +247,14 @@ def build_index(
                 )
 
         inserted = insert_chunks(conn, payload.get("chunks", []))
+        id_rows = rebuild_identifiers_from_extracted(conn, extracted)
         conn.commit()
         return {
             "status": "ok",
             "db_path": str(path),
             "documents": len(payload.get("documents", [])),
             "chunks": inserted,
+            "identifiers": id_rows,
         }
     finally:
         conn.close()

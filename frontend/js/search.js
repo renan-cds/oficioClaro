@@ -22,13 +22,22 @@
       return window.OficioClaroStaticSearch.searchStatic(query, { limit });
     }
 
-    const apiUrl = opts.apiUrl || `${window.location.origin}/api/search`;
+    const trimmed = String(query || "").trim();
+    const useLocator =
+      opts.locator === true || /^\d{5,}$/.test(trimmed);
+    const apiUrl =
+      opts.apiUrl ||
+      `${window.location.origin}${useLocator ? "/api/locate" : "/api/search"}`;
 
     try {
       const response = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, limit, use_llm: useLlm, fast }),
+        body: JSON.stringify(
+          useLocator
+            ? { q: trimmed, limit: Math.max(limit, 20) }
+            : { query, limit, use_llm: useLlm, fast }
+        ),
       });
 
       if (!response.ok) {
