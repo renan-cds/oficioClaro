@@ -86,6 +86,11 @@
         <h2>${escapeHtml(card.title)}</h2>
         <div class="card-tags">
           <span class="tag">${escapeHtml(card.category || "DOM")}</span>
+          ${
+            card.source_badge
+              ? `<span class="tag ${card.provenance === "pmb" ? "tag-pmb" : "tag-local"}">${escapeHtml(card.source_badge)}</span>`
+              : ""
+          }
           ${card.publication_date ? `<span class="tag muted">${escapeHtml(card.publication_date)}</span>` : ""}
           ${card.page_label ? `<span class="tag muted">${escapeHtml(card.page_label)}</span>` : ""}
         </div>

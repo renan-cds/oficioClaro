@@ -245,7 +245,88 @@ def build_locate_response(
     limit: int = 50,
     municipality: str | None = "Bauru",
 ) -> dict[str, Any]:
+    """Localizador — usa retrieve() unificado quando a consulta é protocolo."""
     scope = build_scope_note()
+    from backend.retrieval.query_router import QueryKind, classify
+    from backend.retrieval.retrieve import retrieve
+
+    plan = classify(term)
+    if plan.kind == QueryKind.PROTOCOL:
+        bag = retrieve(
+            term, limit=limit, municipality=municipality, plan=plan
+        )
+        acts = []
+        for ev in bag.get("evidences") or []:
+            acts.append(
+                {
+                    "act_type": ev.get("act_type") or "pmb_hit",
+                    "act_number": None,
+                    "title": ev.get("title"),
+                    "act_date": None,
+                    "publication_date": ev.get("publication_date"),
+                    "edition": ev.get("edition"),
+                    "edition_label": ev.get("edition_label"),
+                    "page_number": ev.get("page_number"),
+                    "page_count": ev.get("page_count"),
+                    "excerpt": ev.get("text") or ev.get("excerpt"),
+                    "document_id": ev.get("document_id"),
+                    "source_url": ev.get("pdf_url") or ev.get("source_url"),
+                    "chunk_ids": [ev.get("chunk_id")] if ev.get("chunk_id") else [],
+                    "revoked": None,
+                    "revocation_note": None,
+                    "mirror_source": "pmb_portal"
+                    if ev.get("provenance") == "pmb"
+                    else "local",
+                    "provenance": ev.get("provenance") or "pmb",
+                }
+            )
+        pmb_n = int(bag.get("pmb_after_filter") or 0)
+        local_n = int(bag.get("local_hit_count") or 0)
+        if not acts:
+            return {
+                "status": "not_found",
+                "answer": (
+                    f"Nenhum resultado para “{term.strip()}” no portal oficial "
+                    f"nem no espelho local. {partial_corpus_hint()}"
+                ),
+                "acts": [],
+                "confidence": "none",
+                "refusal_reason": bag.get("refusal_reason") or "no_evidence",
+                "scope_note": scope,
+                "clarification_prompt": None,
+                "mode": "locator",
+                "pmb_hit_count": pmb_n,
+                "local_hit_count": local_n,
+                "sources_used": bag.get("sources_used", []),
+                "match_policy": bag.get("match_policy"),
+            }
+        n = len(acts)
+        plural = n != 1
+        answer = (
+            f"O portal oficial da PMB retornou {n} resultado{'s' if plural else ''} "
+            f"para número de processo/protocolo {term.strip()} (mesma listagem do site). "
+        )
+        if local_n:
+            answer += f"Espelho local: {local_n} página(s). "
+        answer += "Links apontam para o PDF oficial da prefeitura."
+        return {
+            "status": "ambiguous" if plural else "found",
+            "answer": answer,
+            "acts": acts,
+            "confidence": "high",
+            "refusal_reason": None,
+            "scope_note": scope,
+            "clarification_prompt": (
+                "Abra cada PDF oficial para confirmar o contexto." if plural else None
+            ),
+            "mode": "locator_pmb" if "pmb_portal" in bag.get("sources_used", []) else "locator",
+            "pmb_hit_count": pmb_n or n,
+            "local_hit_count": local_n,
+            "sources_used": bag.get("sources_used", []),
+            "match_policy": bag.get("match_policy"),
+        }
+
+    # Termo não-protocolo: comportamento anterior (PMB + local)
     local_hits = locate_hits(term, limit=limit, municipality=municipality)
     local_acts = [_local_to_act(h) for h in local_hits]
 
@@ -278,6 +359,8 @@ def build_locate_response(
             "mode": "locator",
             "pmb_hit_count": 0,
             "local_hit_count": 0,
+            "sources_used": [],
+            "match_policy": None,
         }
 
     n = len(acts)
@@ -321,4 +404,7 @@ def build_locate_response(
         "mode": "locator_pmb" if pmb_n else "locator",
         "pmb_hit_count": pmb_n,
         "local_hit_count": local_n,
+        "sources_used": (["pmb_portal"] if pmb_n else [])
+        + (["local_index"] if local_n else []),
+        "match_policy": "protocol_parity" if pmb_n else "local_locate",
     }

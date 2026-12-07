@@ -42,6 +42,11 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     official_base = official_page.split("#")[0] if official_page else None
     page_num = act.get("page_number")
     mirrored = bool(doc_id and local_pdf_path(doc_id))
+    provenance = act.get("provenance") or (
+        "pmb"
+        if act.get("mirror_source") == "pmb_portal" or act_type == "pmb_hit"
+        else "local"
+    )
     return {
         "title": title,
         "category": act_type,
@@ -58,4 +63,6 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         "document_id": doc_id,
         "page_number": page,
         "pdf_mirrored": mirrored,
+        "provenance": provenance,
+        "source_badge": "Portal PMB" if provenance == "pmb" else "Espelho local",
     }

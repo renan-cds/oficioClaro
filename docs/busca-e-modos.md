@@ -2,6 +2,10 @@
 
 Referência única para como a aplicação se comporta em **produção** e em **dev**. Custo operacional: **R$ 0**.
 
+Plano de engenharia e diagnóstico: [diagnostico_e_plano_busca_universal.md](diagnostico_e_plano_busca_universal.md).
+
+**Pipeline unificado:** `classify()` → `retrieve()` → validação por `provenance` (`pmb` | `local`). Políticas em `backend/retrieval/match_policy.py` e `query_router.py`.
+
 ## URL de produção
 
 - **API + interface:** https://oficio-claro-bauru.fly.dev/

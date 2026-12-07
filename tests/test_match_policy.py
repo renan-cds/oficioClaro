@@ -1,0 +1,50 @@
+from backend.retrieval.match_policy import (
+    classify_token,
+    distinctive_tokens,
+    score_hit,
+    text_matches_policy,
+)
+from backend.retrieval.query_router import QueryKind, classify
+
+
+def test_classify_protocol():
+    assert classify("37135").kind == QueryKind.PROTOCOL
+
+
+def test_classify_phrase_name():
+    plan = classify("exoneração ana beatriz corpassi")
+    assert plan.kind == QueryKind.PHRASE
+    assert plan.prefer_pmb
+
+
+def test_classify_lexical_short():
+    assert classify("pregão").kind == QueryKind.LEXICAL
+
+
+def test_distinctive_drops_exoneracao():
+    dist = distinctive_tokens("exoneração ana beatriz corpassi")
+    assert "exoneracao" not in dist
+    assert "corpassi" in dist
+
+
+def test_match_rejects_homonym():
+    query = "exoneração ana beatriz corpassi"
+    assert not text_matches_policy(
+        query, "em substituição a Ana Beatriz Frenhe na comissão"
+    )
+    assert text_matches_policy(
+        query, "Exoneração da servidora Ana Beatriz Corpassi a pedido"
+    )
+
+
+def test_score_prefers_full_name():
+    q = "renan costa dos santos"
+    a = score_hit(q, "Renan's pizza")
+    b = score_hit(q, "Nomeação de Renan Costa dos Santos")
+    assert b > a
+
+
+def test_token_classes():
+    assert classify_token("exoneração") == "GENERIC_LEGAL"
+    assert classify_token("corpassi") == "DISTINCTIVE"
+    assert classify_token("de") == "STOP"
