@@ -2,7 +2,10 @@ from backend.retrieval.pmb_augment import phrase_covered_by_evidences, should_qu
 
 
 def test_phrase_not_in_local_triggers_pmb():
-    ev = [{"text": "Renan's pizza no decreto municipal"}]
+    ev = [
+        {"text": "Renan's no decreto municipal"},
+        {"text": "porto costa e santos diversos em páginas distintas"},
+    ]
     assert not phrase_covered_by_evidences("renan costa dos santos", ev)
     assert should_query_pmb_portal("renan costa dos santos", ev)
 

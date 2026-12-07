@@ -16,6 +16,29 @@ def pmb_search_enabled() -> bool:
     )
 
 
+_STOPWORDS = frozenset(
+    {
+        "dos",
+        "das",
+        "nos",
+        "nas",
+        "que",
+        "para",
+        "com",
+        "por",
+        "uma",
+        "uns",
+        "the",
+        "de",
+        "da",
+        "do",
+        "em",
+        "no",
+        "na",
+    }
+)
+
+
 def _norm(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text or "")
     stripped = "".join(
@@ -25,17 +48,24 @@ def _norm(text: str) -> str:
 
 
 def phrase_covered_by_evidences(question: str, evidences: list[dict[str, Any]]) -> bool:
-    """True se o espelho local já parece conter a frase (ou todos os tokens longos)."""
-    words = [w for w in _norm(question).split() if len(w) > 2]
+    """True só se um mesmo trecho local contiver a frase (evita falso positivo no FTS)."""
+    words = [
+        w
+        for w in _norm(question).split()
+        if len(w) > 2 and w not in _STOPWORDS
+    ]
     if len(words) < 2:
         return True
-    blob = _norm(" ".join(item.get("text") or "" for item in evidences[:10]))
-    if not blob:
-        return False
     phrase = " ".join(words)
-    if phrase in blob:
-        return True
-    return all(w in blob for w in words)
+    for item in evidences[:10]:
+        text = _norm(item.get("text") or "")
+        if not text:
+            continue
+        if phrase in text:
+            return True
+        if len(words) >= 2 and all(w in text for w in words):
+            return True
+    return False
 
 
 def should_query_pmb_portal(
