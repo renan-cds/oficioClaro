@@ -52,14 +52,18 @@
     return "Diário Oficial";
   }
 
-  function renderProcessStepsHtml(activeIndex) {
+  function renderProcessStepsHtml(activeIndex, activeHint) {
     return `
       <ol class="process-steps" aria-label="Etapas da busca">
         ${PIPELINE_STEPS.map((step, index) => {
           let state = "pending";
           if (index < activeIndex) state = "done";
           if (index === activeIndex) state = "active";
-          return `<li class="process-step" data-state="${state}">${escapeHtml(step.label)}</li>`;
+          const hint =
+            index === activeIndex && activeHint
+              ? ` <span class="process-hint">${escapeHtml(activeHint)}</span>`
+              : "";
+          return `<li class="process-step" data-state="${state}">${escapeHtml(step.label)}${hint}</li>`;
         }).join("")}
       </ol>`;
   }
@@ -209,16 +213,54 @@
       statusEl.textContent = message || "";
     }
 
-    function renderProcessSteps(activeIndex) {
+    let processBusyTimer = null;
+    let processPulseTimer = null;
+
+    function renderProcessSteps(activeIndex, activeHint) {
       if (!processEl) return;
       processEl.hidden = false;
-      processEl.innerHTML = renderProcessStepsHtml(activeIndex);
+      processEl.classList.add("is-busy");
+      processEl.innerHTML = renderProcessStepsHtml(activeIndex, activeHint);
     }
 
     function hideProcessSteps() {
+      if (processBusyTimer) {
+        clearInterval(processBusyTimer);
+        processBusyTimer = null;
+      }
+      if (processPulseTimer) {
+        clearInterval(processPulseTimer);
+        processPulseTimer = null;
+      }
       if (processEl) {
+        processEl.classList.remove("is-busy", "is-slow");
         processEl.hidden = true;
         processEl.innerHTML = "";
+      }
+    }
+
+    function startProcessAnimation(query) {
+      const hints = [
+        "analisando termos…",
+        "consultando espelho local…",
+        "consultando portal oficial da PMB…",
+        "montando referências…",
+      ];
+      let hintIndex = 0;
+      let stepIndex = 1;
+      renderProcessSteps(stepIndex, hints[0]);
+      processPulseTimer = setInterval(() => {
+        if (processEl) processEl.classList.toggle("is-pulse");
+      }, 700);
+      processBusyTimer = setInterval(() => {
+        hintIndex = (hintIndex + 1) % hints.length;
+        if (hintIndex === 2) stepIndex = 2;
+        if (hintIndex === 3) stepIndex = 3;
+        renderProcessSteps(stepIndex, hints[hintIndex]);
+        if (hintIndex === 2 && processEl) processEl.classList.add("is-slow");
+      }, 2200);
+      if (/\d{5,}/.test(String(query || "").trim())) {
+        renderProcessSteps(2, "consultando portal oficial da PMB…");
       }
     }
 
@@ -335,29 +377,31 @@
       submitBtn.disabled = true;
       if (resultsEl) resultsEl.innerHTML = "";
       setStatus("");
-      renderProcessSteps(0);
+      startProcessAnimation(query);
       if (modePill) modePill.textContent = "processando";
       if (onProcessScreen) onProcessScreen();
 
-      const progress = (async () => {
-        await sleep(100);
-        renderProcessSteps(1);
-        await sleep(120);
-        renderProcessSteps(2);
-      })();
+      const slowStatusTimer = setTimeout(() => {
+        setStatus(
+          "Ainda processando — consulta ao portal da PMB pode levar até 20 segundos.",
+          "info"
+        );
+      }, 3500);
 
       try {
         const payload = await window.OficioClaroSearch.searchActs(query, {
           apiOrigin,
           fast: true,
           use_llm: false,
+          limit: 20,
         });
+        clearTimeout(slowStatusTimer);
         saveRecent(query);
         paintRecentList(recentEl, queryInput, charCountEl, layout);
-        await progress;
-        renderProcessSteps(3);
-        await sleep(60);
+        renderProcessSteps(3, "pronto");
+        await sleep(200);
         hideProcessSteps();
+        setStatus("");
         if (resultsEl) {
           resultsEl.innerHTML = renderResponseHtml(payload, { layout });
         }
@@ -374,6 +418,7 @@
           }
         }
       } catch (error) {
+        clearTimeout(slowStatusTimer);
         console.error(error);
         hideProcessSteps();
         setStatus(

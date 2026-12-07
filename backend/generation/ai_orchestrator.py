@@ -44,7 +44,7 @@ from backend.generation.response_validator import validate_response
 from backend.ingestion.pmb_search import pmb_hits_as_evidences, search_pmb_portal
 from backend.retrieval.hybrid_search import search_hybrid
 from backend.retrieval.locate import locate_as_evidences
-from backend.retrieval.pmb_augment import should_query_pmb_portal
+from backend.retrieval.pmb_augment import rank_pmb_hits, should_query_pmb_portal
 
 
 def generate_search_response(
@@ -86,9 +86,11 @@ def generate_search_response(
     ):
         pmb_payload = search_pmb_portal(question.strip())
         if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
+            ranked = rank_pmb_hits(question.strip(), pmb_payload["hits"])
+            pmb_cap = min(50, max(search_limit, limit, 20))
             pmb_ev = pmb_hits_as_evidences(
-                pmb_payload["hits"],
-                limit=search_limit,
+                ranked,
+                limit=pmb_cap,
                 municipality=search_filters.get("municipality") or "Bauru",
             )
             if pmb_ev:

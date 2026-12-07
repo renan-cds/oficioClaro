@@ -47,6 +47,31 @@ def _viewstate_fields(html: str) -> dict[str, str]:
     return out
 
 
+def excerpt_around_query(text: str, query: str, *, limit: int = 420) -> str:
+    """Recorta o trecho em torno dos termos da busca (para cards legíveis)."""
+    compact = _strip_tags(text)
+    if len(compact) <= limit:
+        return compact
+    from backend.retrieval.pmb_augment import query_tokens
+
+    tokens = query_tokens(query)
+    lower = compact.lower()
+    anchor = -1
+    for token in tokens:
+        pos = lower.find(token)
+        if pos >= 0 and (anchor < 0 or pos < anchor):
+            anchor = pos
+    if anchor < 0:
+        return compact[: limit - 1].rstrip() + "…"
+    start = max(0, anchor - limit // 4)
+    snippet = compact[start : start + limit].strip()
+    if start > 0:
+        snippet = "…" + snippet
+    if start + limit < len(compact):
+        snippet = snippet.rstrip() + "…"
+    return snippet
+
+
 def _strip_tags(value: str) -> str:
     text = re.sub(r"<[^>]+>", " ", value)
     return re.sub(r"\s+", " ", unescape(text)).strip()
@@ -62,9 +87,8 @@ def parse_pmb_result_html(html: str, *, term: str) -> list[dict[str, Any]]:
         url = urljoin(PORTAL_HOST, match.group("href"))
         label = _strip_tags(match.group("label"))
         body = _strip_tags(match.group("body"))
-        excerpt = f"{label}. {body}" if body else label
-        if len(excerpt) > 420:
-            excerpt = excerpt[:417] + "…"
+        raw_excerpt = f"{label}. {body}" if body else label
+        excerpt = excerpt_around_query(raw_excerpt, term)
         hits.append(
             {
                 "source": "pmb_portal",
