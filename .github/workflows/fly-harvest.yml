@@ -5,16 +5,25 @@ on:
     inputs:
       from_year:
         description: Ano inicial da descoberta
-        default: "2022"
+        default: "2017"
       to_year:
         description: Ano final da descoberta
         default: "2026"
       max_download:
-        description: Máximo de PDFs por execução
+        description: Máximo de PDFs por execução de download
         default: "200"
+      skip_discover:
+        description: Pular descoberta (1=sim)
+        default: "0"
+      skip_download:
+        description: Pular download (1=sim)
+        default: "0"
+      reindex_rounds:
+        description: Rodadas de reindex incremental (10 min cada)
+        default: "25"
       deploy_first:
         description: Deploy da imagem antes do harvest (1=sim)
-        default: "0"
+        default: "1"
 
 permissions:
   contents: read
@@ -22,6 +31,10 @@ permissions:
 concurrency:
   group: fly-harvest
   cancel-in-progress: false
+
+env:
+  FLY_APP: oficio-claro-bauru
+  FLY_MACHINE: 8ed966eb725628
 
 jobs:
   harvest:
@@ -43,46 +56,70 @@ jobs:
           fi
           flyctl auth whoami
 
-      - name: Deploy opcional
+      - name: Garantir máquina ligada
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+
+      - name: Deploy (scripts e reindex incremental)
         if: inputs.deploy_first == '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: flyctl deploy --remote-only --ha=false -a oficio-claro-bauru
+        run: flyctl deploy --remote-only --ha=false -a "$FLY_APP"
 
       - name: Descobrir edições no portal
+        if: inputs.skip_discover != '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl ssh console -a oficio-claro-bauru -C \
-            "cd /app && python scripts/harvest_dom.py --discover \
-            --from-year ${{ inputs.from_year }} --to-year ${{ inputs.to_year }} --https-first"
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 10
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data python scripts/harvest_dom.py --discover --from-year '"${{ inputs.from_year }}"' --to-year '"${{ inputs.to_year }}"' --https-first"'
 
       - name: Baixar PDFs (lote)
+        if: inputs.skip_download != '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl ssh console -a oficio-claro-bauru -C \
-            "cd /app && python scripts/harvest_dom.py --download \
-            --max ${{ inputs.max_download }} --delay 0.45"
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 8
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data python scripts/harvest_dom.py --download --max '"${{ inputs.max_download }}"' --delay 0.45"'
 
       - name: Fontes unificadas
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl ssh console -a oficio-claro-bauru -C \
-            "cd /app && python scripts/harvest_dom.py --write-merged-sources"
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 8
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data python scripts/harvest_dom.py --write-merged-sources"'
 
-      - name: Reindexar (skip download)
+      - name: Reindexar em rodadas (volume /data)
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl ssh console -a oficio-claro-bauru -C \
-            "cd /app && python scripts/run_pipeline.py --skip-download --skip-discovery \
-            --sources data/sources_merged.json --demo-static-export"
+          set -euo pipefail
+          ROUNDS="${{ inputs.reindex_rounds }}"
+          for round in $(seq 1 "$ROUNDS"); do
+            echo "::group::Rodada $round/$ROUNDS"
+            flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+            sleep 12
+            flyctl machine exec "$FLY_MACHINE" -a "$FLY_APP" --timeout 600 \
+              'sh -lc "cd /app && OFICIO_DATA_DIR=/data bash scripts/reindex_fly_incremental.sh"' \
+              || echo "::warning::rodada $round falhou (timeout ou 408) — continuando"
+            flyctl ssh console -a "$FLY_APP" -C \
+              'sh -lc "wc -l /data/reindex_incremental.log 2>/dev/null; tail -3 /data/reindex_incremental.log 2>/dev/null; ls /data/extracted/*.json 2>/dev/null | wc -l"' \
+              || true
+            echo "::endgroup::"
+          done
 
-      - name: Contagem no volume
+      - name: Contagem final
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          flyctl ssh console -a oficio-claro-bauru -C \
-            "find /data/raw -name '*.pdf' 2>/dev/null | wc -l || find data/raw -name '*.pdf' | wc -l"
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 8
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "echo pdfs=$(find /data/raw -name \"*.pdf\" | wc -l); echo extracted=$(ls /data/extracted/*.json 2>/dev/null | wc -l); tail -8 /data/reindex_incremental.log 2>/dev/null"'
