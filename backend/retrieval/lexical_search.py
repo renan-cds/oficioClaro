@@ -37,6 +37,7 @@ def _append_like_candidates(
     pattern: str,
     municipality: str | None,
     base_score: float,
+    row_limit: int = 20,
 ) -> None:
     seen = {item["chunk_id"] for item in results}
     params: list[Any] = [pattern]
@@ -55,9 +56,9 @@ def _append_like_candidates(
         FROM chunks c
         JOIN documents d ON d.document_id = c.document_id
         WHERE {where}
-        LIMIT 20
+        LIMIT ?
         """,
-        params,
+        [*params, row_limit],
     ).fetchall()
     for row in rows:
         item = dict(row)
@@ -237,6 +238,17 @@ def search_lexical(
                 pattern="%negoci%permanente%",
                 municipality=municipality,
                 base_score=45.0,
+            )
+
+        stripped = question.strip()
+        if stripped.isdigit() and len(stripped) >= 4 and edition is None:
+            _append_like_candidates(
+                db,
+                results,
+                pattern=f"%{stripped}%",
+                municipality=municipality,
+                base_score=32.0,
+                row_limit=48,
             )
 
         phrase_hints = _phrase_hints(question)

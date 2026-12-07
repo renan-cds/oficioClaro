@@ -2,6 +2,8 @@
 
 ## Escopo
 
+Plano completo de cobertura, lacunas por ano e rotina Fly: **[corpus_e_harvest.md](corpus_e_harvest.md)**.
+
 - **Domínio:** `www2.bauru.sp.gov.br` (listagens em `/juridico/diariooficial.aspx`).
 - **PDFs:** `arquivos/sist_diariooficial/{ano}/{mes}/do_{AAAAMMDD}_{edicao}.pdf` e `do_*_especial_*.pdf`.
 - **Custo:** R$ 0 — respeite pausas (`--delay`); não paralelizar agressivamente.
