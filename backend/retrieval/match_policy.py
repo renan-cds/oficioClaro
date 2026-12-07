@@ -138,7 +138,8 @@ def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
 
 def score_hit(query: str, text: str) -> float:
     """
-    Score 0–1: prioriza tokens distintivos; genéricos pesam menos.
+    Score: distintivos obrigatórios + bônus se o ato jurídico da query aparecer.
+    Sem teto em 1.0 — listagens só com o nome ficam abaixo do ato (exonerar…).
     """
     tokens = query_tokens(query)
     if not tokens:
@@ -149,11 +150,24 @@ def score_hit(query: str, text: str) -> float:
     distinctive = [t for t in tokens if t not in GENERIC_LEGAL]
     generic = [t for t in tokens if t in GENERIC_LEGAL]
     dist_hits = sum(1 for t in distinctive if token_in_text(t, blob))
-    gen_hits = sum(1 for t in generic if token_in_text(t, blob))
     if distinctive:
         base = dist_hits / len(distinctive)
-        bonus = 0.15 * (gen_hits / max(1, len(generic))) if generic else 0.0
-        return min(1.0, base + bonus)
+        # Nome completo em ordem vale mais que tokens espalhados.
+        if len(distinctive) >= 2 and distinctive_ordered_near(query, text):
+            base = max(base, 1.0)
+        elif len(distinctive) >= 2:
+            base *= 0.35
+        if not generic:
+            return base
+        near = nearest_legal_name_distance(query, text)
+        if near is not None and near <= 500:
+            # Mais perto do nome → maior bônus (ato da pessoa, não de terceiros).
+            proximity = 1.0 - (near / 500.0)
+            return base + 0.35 + 0.25 * proximity
+        gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
+        # Ato só longe do nome: bônus mínimo (ainda acima de listagem pura).
+        return base + 0.05 * (gen_hits / len(generic))
+    gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
     return gen_hits / len(tokens)
 
 
@@ -165,6 +179,145 @@ def token_in_text(token: str, blob: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", blob) is not None
 
 
+def legal_stem(token: str) -> str:
+    """Radical curto de termo jurídico (exoneração→exoner, nomeação→nomea)."""
+    t = normalize(token)
+    for suf in ("acoes", "acao", "coes", "cao", "mento"):
+        if t.endswith(suf) and len(t) - len(suf) >= 4:
+            return t[: len(t) - len(suf)]
+    return t
+
+
+def legal_token_in_text(token: str, blob: str) -> bool:
+    """
+    Match de termo jurídico com radical (exoneração casa com 'exonerar'/'exonera').
+    """
+    if token_in_text(token, blob):
+        return True
+    stem = legal_stem(token)
+    if len(stem) >= 5:
+        return re.search(rf"(?<![a-z0-9]){re.escape(stem)}", blob) is not None
+    return False
+
+
+def query_generic_tokens(question: str) -> list[str]:
+    return [t for t in query_tokens(question) if t in GENERIC_LEGAL]
+
+
+def nearest_legal_name_distance(query: str, text: str) -> int | None:
+    """
+    Distância mínima (chars normalizados) entre o sobrenome/âncora e o radical
+    do ato jurídico. Evita página que cita o nome e, longe, outras exonerações.
+    """
+    generics = query_generic_tokens(query)
+    distinctive = distinctive_tokens(query)
+    if not generics or not distinctive:
+        return None
+    blob = normalize(text)
+    if not blob:
+        return None
+    anchor = max(distinctive, key=len)
+    name_positions = [
+        m.start()
+        for m in re.finditer(
+            rf"(?<![a-z0-9]){re.escape(anchor)}(?![a-z0-9])", blob
+        )
+    ]
+    if not name_positions:
+        return None
+    stem_positions: list[int] = []
+    for gen in generics:
+        if token_in_text(gen, blob):
+            stem_positions.extend(
+                m.start()
+                for m in re.finditer(
+                    rf"(?<![a-z0-9]){re.escape(normalize(gen))}(?![a-z0-9])",
+                    blob,
+                )
+            )
+        stem = legal_stem(gen)
+        if len(stem) >= 5:
+            stem_positions.extend(
+                m.start()
+                for m in re.finditer(rf"(?<![a-z0-9]){re.escape(stem)}", blob)
+            )
+    if not stem_positions:
+        return None
+    return min(abs(n - s) for n in name_positions for s in stem_positions)
+
+
+def has_legal_context(
+    query: str, text: str, *, window: int = 500
+) -> bool:
+    """True se o ato jurídico pedido aparece perto do nome (quando a query o pede)."""
+    generics = query_generic_tokens(query)
+    if not generics:
+        return True
+    dist = nearest_legal_name_distance(query, text)
+    return dist is not None and dist <= window
+
+
+# Janela máxima entre tokens consecutivos de um nome (permite "dos"/"da" no meio).
+NAME_TOKEN_MAX_GAP = 32
+
+
+def distinctive_ordered_near(
+    query: str, text: str, *, max_gap: int = NAME_TOKEN_MAX_GAP
+) -> bool:
+    """
+    Tokens distintivos na ordem da query, com gaps curtos.
+    Bloqueia listagens onde 'Renan Eric', 'da Costa' e 'dos Santos' são pessoas
+    diferentes na mesma página.
+    """
+    tokens = distinctive_tokens(query)
+    if len(tokens) < 2:
+        return bool(tokens) and token_in_text(tokens[0], text)
+    blob = normalize(text)
+    if not blob:
+        return False
+    # Frase colada (pulando stopwords já removidos) OU sequência ordenada.
+    glued = " ".join(tokens)
+    if glued in blob:
+        return True
+    # Também aceita a query normalizada completa se tiver partículas.
+    full = normalize(query)
+    # Remove genéricos jurídicos da frase completa para achar o nome.
+    for g in query_generic_tokens(query):
+        full = re.sub(rf"(?<![a-z0-9]){re.escape(g)}(?![a-z0-9])", " ", full)
+    full = re.sub(r"\s+", " ", full).strip()
+    if len(full) >= 8 and full in blob:
+        return True
+
+    positions: list[list[int]] = []
+    for token in tokens:
+        found = [
+            m.start()
+            for m in re.finditer(
+                rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", blob
+            )
+        ]
+        if not found:
+            return False
+        positions.append(found)
+
+    def walk(idx: int, cursor: int) -> bool:
+        if idx >= len(positions):
+            return True
+        for pos in positions[idx]:
+            if pos < cursor:
+                continue
+            gap = pos - cursor if idx else 0
+            # gap medido a partir do fim aproximado do token anterior
+            if idx and gap > max_gap:
+                continue
+            token_len = len(tokens[idx])
+            if walk(idx + 1, pos + token_len):
+                return True
+        return False
+
+    return walk(0, 0)
+
+
 def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:
     """True se o trecho satisfaz a política (todos DISTINCTIVE no mesmo texto)."""
     use_strict = match_strict() if strict is None else strict
@@ -173,16 +326,16 @@ def text_matches_policy(query: str, text: str, *, strict: bool | None = None) ->
     if not blob:
         return False
     if len(distinctive) >= 2:
-        # Exige TODOS os distintivos no mesmo trecho (evita PDF só com sobrenome
-        # coincidente em listagens enormes).
+        # Em modo estrito: mesma pessoa (ordem + proximidade), não tokens soltos.
+        if use_strict:
+            return distinctive_ordered_near(query, text)
         if all(token_in_text(t, blob) for t in distinctive):
             return True
-        if not use_strict:
-            # Relaxado: sobrenome + ao menos um prenome.
-            anchor = max(distinctive, key=len)
-            others = [t for t in distinctive if t != anchor]
-            if len(anchor) >= 5 and token_in_text(anchor, blob):
-                return any(token_in_text(t, blob) for t in others)
+        # Relaxado: sobrenome + ao menos um prenome.
+        anchor = max(distinctive, key=len)
+        others = [t for t in distinctive if t != anchor]
+        if len(anchor) >= 5 and token_in_text(anchor, blob):
+            return any(token_in_text(t, blob) for t in others)
         return False
     tokens = query_tokens(query)
     if len(tokens) >= 2:

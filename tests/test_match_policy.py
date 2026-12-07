@@ -1,6 +1,8 @@
 from backend.retrieval.match_policy import (
     classify_token,
     distinctive_tokens,
+    has_legal_context,
+    legal_token_in_text,
     score_hit,
     text_matches_policy,
 )
@@ -53,6 +55,44 @@ def test_score_prefers_full_name():
     a = score_hit(q, "Renan's pizza")
     b = score_hit(q, "Nomeação de Renan Costa dos Santos")
     assert b > a
+
+
+def test_score_prefers_exoneracao_over_name_list():
+    q = "exoneração ana beatriz corpassi"
+    listing = (
+        "ANA ANGELICA LOPES BOTELHO 0053300638 ANA BEATRIZ CORPASSI "
+        "0053300692 ANA C M OLIVEIRA"
+    )
+    act = (
+        "figura a servidora Ana Beatriz Corpassi, matrícula 37015, "
+        "em estágio probatório: deixo de exonerar de ofício."
+    )
+    far_act = (
+        "figura a servidora Ana Beatriz Corpassi, matrícula 37015, "
+        "nego-lhe provimento. "
+        + ("outros atos. " * 80)
+        + "exoneracoes: a partir 28/07/2026, portaria exonera Rafael."
+    )
+    assert score_hit(q, act) > score_hit(q, listing)
+    assert score_hit(q, act) > score_hit(q, far_act)
+    assert has_legal_context(q, act)
+    assert not has_legal_context(q, listing)
+    assert not has_legal_context(q, far_act)
+    assert legal_token_in_text("exoneracao", "deixo de exonerar de oficio")
+
+
+def test_rejects_tokens_from_different_people_on_same_page():
+    """Renan Eric + da Costa + dos Santos ≠ Renan Costa dos Santos."""
+    q = "renan costa dos santos"
+    false_list = (
+        "Id. 240576 - WANDERSON DOS SANTOS CORREA; "
+        "Id. 242632 - VICTOR AILTON DA COSTA; "
+        "Id. 240600 - RENAN ERIC DA SILVA; "
+        "Id. 240659 - CELIA MARIA DA SILVA PINHEIRO"
+    )
+    real = "Nomeação de Renan Costa dos Santos para o cargo em comissão."
+    assert text_matches_policy(q, real, strict=True)
+    assert not text_matches_policy(q, false_list, strict=True)
 
 
 def test_token_classes():

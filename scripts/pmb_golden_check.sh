@@ -54,6 +54,12 @@ else
   echo "WARN search/stream sem result (pode ser buffering); checando classify via /api/query"
 fi
 
+# Certificação viva (URL gabarito + casos retidos + negativos)
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+if ! python3 "$ROOT/scripts/certify_live_search.py" "$BASE"; then
+  FAIL=1
+fi
+
 if [ "$FAIL" -ne 0 ]; then
   echo "FAILED"
   exit 1

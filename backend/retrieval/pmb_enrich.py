@@ -12,8 +12,9 @@ from urllib.parse import unquote, urlparse
 
 from backend.paths import EXTRACTED_DIR, RAW_DIR
 from backend.retrieval.match_policy import (
-    distinctive_tokens,
     excerpt_from_text,
+    has_legal_context,
+    score_hit,
     text_matches_policy,
 )
 
@@ -117,12 +118,18 @@ def _scan_pdf_pages(
 def find_matching_page(
     query: str, pages: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
-    """Só aceita página se TODOS os distintivos aparecerem como palavras."""
+    """Só aceita página se TODOS os distintivos aparecerem; prefere ato jurídico."""
+    best: dict[str, Any] | None = None
+    best_score = -1.0
     for page in pages:
         text = page.get("text") or ""
-        if text_matches_policy(query, text, strict=True):
-            return page
-    return None
+        if not text_matches_policy(query, text, strict=True):
+            continue
+        scored = score_hit(query, text)
+        if scored > best_score:
+            best = page
+            best_score = scored
+    return best
 
 
 def enrich_hit_from_local(query: str, hit: dict[str, Any]) -> dict[str, Any] | None:
@@ -150,6 +157,10 @@ def enrich_hit_from_local(query: str, hit: dict[str, Any]) -> dict[str, Any] | N
     enriched["document_id"] = doc_id
     enriched["enriched"] = True
     enriched["enrichment_source"] = "local_mirror"
+    enriched["match_score"] = score_hit(query, text)
+    enriched["has_legal_context"] = has_legal_context(query, text)
+    # Guarda recorte amplo para o pós-filtro não depender só do excerpt curto.
+    enriched["match_text"] = text
     base = url.split("#")[0]
     if page_number:
         enriched["source_url"] = f"{base}#page={page_number}"
@@ -161,7 +172,7 @@ def enrich_pmb_hits(
     hits: list[dict[str, Any]],
     *,
     max_scan: int = 12,
-    max_downloads: int = 5,
+    max_downloads: int = 8,
 ) -> list[dict[str, Any]]:
     """Percorre hits crus do portal e devolve só os que passam no match após enrich."""
     if not enrich_enabled() or not hits:
@@ -171,7 +182,7 @@ def enrich_pmb_hits(
     for hit in hits[:max_scan]:
         # Já casa no HTML?
         body = f"{hit.get('excerpt') or ''} {hit.get('title') or ''}"
-        if text_matches_policy(query, body):
+        if text_matches_policy(query, body, strict=True):
             found.append(hit)
             continue
         doc_id = document_id_from_pdf_url(hit.get("source_url") or "")
@@ -189,11 +200,39 @@ def enrich_pmb_hits(
         if enriched:
             found.append(enriched)
             logger.info(
-                "pmb_enrich ok doc=%s page=%s",
+                "pmb_enrich ok doc=%s page=%s score=%.3f",
                 enriched.get("document_id"),
                 enriched.get("page_number"),
+                score_hit(
+                    query,
+                    f"{enriched.get('excerpt') or ''} {enriched.get('title') or ''}",
+                ),
             )
-            # Achou um match forte — suficiente para a maioria das consultas por nome.
-            if len(found) >= 3:
-                break
-    return found
+    if not found:
+        return []
+
+    def _hit_text(h: dict[str, Any]) -> str:
+        return (
+            h.get("match_text")
+            or f"{h.get('excerpt') or ''} {h.get('title') or ''}"
+        )
+
+    # Se a query pede um ato (exoneração…) e algum hit traz esse contexto,
+    # descarta listagens que só repetem o nome.
+    with_act = [h for h in found if has_legal_context(query, _hit_text(h))]
+    pool = with_act or found
+    pool.sort(
+        key=lambda h: float(
+            h.get("match_score")
+            if h.get("match_score") is not None
+            else score_hit(query, _hit_text(h))
+        ),
+        reverse=True,
+    )
+    # Não vazar texto integral da página na resposta da API.
+    cleaned: list[dict[str, Any]] = []
+    for h in pool:
+        row = dict(h)
+        row.pop("match_text", None)
+        cleaned.append(row)
+    return cleaned
