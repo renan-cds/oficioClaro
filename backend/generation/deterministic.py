@@ -168,6 +168,29 @@ def build_deterministic_response(
                 ),
             }
 
+    if evidences and all(
+        item.get("extraction_method") == "pmb_portal" for item in evidences
+    ):
+        acts = [_act_from_evidence(item) for item in evidences[:20]]
+        plural = len(acts) != 1
+        return {
+            "status": "ambiguous" if plural else "found",
+            "answer": (
+                f"{'Foram' if plural else 'Foi'} listado{'s' if plural else ''} "
+                f"{len(acts)} resultado{'s' if plural else ''} do portal oficial da PMB "
+                f"(ordem por relevância ao termo buscado)."
+            ),
+            "acts": acts,
+            "confidence": "high",
+            "refusal_reason": None,
+            "scope_note": scope,
+            "clarification_prompt": (
+                "Abra o PDF oficial para confirmar o contexto."
+                if plural
+                else None
+            ),
+        }
+
     groups = group_top_evidences(evidences)
     acts = [_act_from_evidence(item) for item, _score in groups[:5]]
 
