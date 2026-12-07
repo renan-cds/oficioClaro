@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 import re
 import sqlite3
 from typing import Any
 
 from backend.indexing.database import connect, db_path
 from backend.indexing.scope import build_scope_note, partial_corpus_hint
+from backend.ingestion.pmb_search import search_pmb_portal
 from backend.processing.identifiers import normalize_lookup_term
 from backend.retrieval.query_parse import is_protocol_number_query
 
@@ -185,6 +187,58 @@ def locate_as_evidences(
     return evidences
 
 
+def _pmb_search_enabled() -> bool:
+    return os.getenv("OFICIO_PMB_SEARCH", "1").strip().lower() not in (
+        "0",
+        "false",
+        "no",
+    )
+
+
+def _local_to_act(h: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "act_type": h.get("kind"),
+        "act_number": h.get("value_raw")
+        if h.get("kind") == "act_number"
+        else None,
+        "title": None,
+        "act_date": None,
+        "publication_date": h.get("publication_date"),
+        "edition": h.get("edition"),
+        "edition_label": h.get("edition_label"),
+        "page_number": h.get("page_number"),
+        "page_count": h.get("page_count"),
+        "excerpt": h.get("excerpt"),
+        "document_id": h.get("document_id"),
+        "source_url": h.get("pdf_url"),
+        "chunk_ids": [],
+        "revoked": None,
+        "revocation_note": None,
+        "mirror_source": "local",
+    }
+
+
+def _pmb_to_act(h: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "act_type": "pmb_hit",
+        "act_number": None,
+        "title": h.get("title"),
+        "act_date": None,
+        "publication_date": None,
+        "edition": h.get("edition"),
+        "edition_label": h.get("edition_label"),
+        "page_number": h.get("page_number"),
+        "page_count": None,
+        "excerpt": h.get("excerpt"),
+        "document_id": None,
+        "source_url": h.get("source_url"),
+        "chunk_ids": [],
+        "revoked": None,
+        "revocation_note": None,
+        "mirror_source": "pmb_portal",
+    }
+
+
 def build_locate_response(
     term: str,
     *,
@@ -192,44 +246,38 @@ def build_locate_response(
     municipality: str | None = "Bauru",
 ) -> dict[str, Any]:
     scope = build_scope_note()
-    hits = locate_hits(term, limit=limit, municipality=municipality)
-    acts = [
-        {
-            "act_type": h.get("kind"),
-            "act_number": h.get("value_raw")
-            if h.get("kind") == "act_number"
-            else None,
-            "title": None,
-            "act_date": None,
-            "publication_date": h.get("publication_date"),
-            "edition": h.get("edition"),
-            "edition_label": h.get("edition_label"),
-            "page_number": h.get("page_number"),
-            "page_count": h.get("page_count"),
-            "excerpt": h.get("excerpt"),
-            "document_id": h.get("document_id"),
-            "source_url": h.get("pdf_url"),
-            "chunk_ids": [],
-            "revoked": None,
-            "revocation_note": None,
-        }
-        for h in hits
-    ]
+    local_hits = locate_hits(term, limit=limit, municipality=municipality)
+    local_acts = [_local_to_act(h) for h in local_hits]
+
+    pmb_payload: dict[str, Any] | None = None
+    pmb_acts: list[dict[str, Any]] = []
+    if _pmb_search_enabled():
+        pmb_payload = search_pmb_portal(term)
+        if pmb_payload.get("status") == "ok":
+            pmb_acts = [_pmb_to_act(h) for h in pmb_payload.get("hits", [])[:limit]]
+
+    acts = pmb_acts if pmb_acts else local_acts
+    pmb_n = len(pmb_acts)
+    local_n = len(local_acts)
+
     if not acts:
+        pmb_err = ""
+        if pmb_payload and pmb_payload.get("status") == "unavailable":
+            pmb_err = " Portal PMB indisponível nesta rede."
         return {
             "status": "not_found",
             "answer": (
-                f"Nenhuma página no espelho local contém o termo “{term.strip()}”. "
-                f"{partial_corpus_hint()}"
+                f"Nenhum resultado para “{term.strip()}” no espelho local "
+                f"nem no portal oficial.{pmb_err} {partial_corpus_hint()}"
             ),
             "acts": [],
             "confidence": "none",
             "refusal_reason": "no_evidence",
             "scope_note": scope,
-            "clarification_prompt": (
-                "Confira o número ou use o portal oficial da PMB com o mesmo termo."
-            ),
+            "clarification_prompt": None,
             "mode": "locator",
+            "pmb_hit_count": 0,
+            "local_hit_count": 0,
         }
 
     n = len(acts)
@@ -240,21 +288,37 @@ def build_locate_response(
         if proto
         else f"termo “{term.strip()}”"
     )
+    if pmb_n:
+        answer = (
+            f"O portal oficial da PMB retornou {pmb_n} resultado{'s' if pmb_n != 1 else ''} "
+            f"para {label} (mesma listagem do site). "
+        )
+        if local_n:
+            answer += (
+                f"No espelho local há {local_n} página{'s' if local_n != 1 else ''} "
+                f"indexada{'s' if local_n != 1 else ''}. "
+            )
+        answer += "Links apontam para o PDF oficial da prefeitura."
+    else:
+        answer = (
+            f"{'Foram' if plural else 'Foi'} localizada{'s' if plural else ''} "
+            f"{n} página{'s' if plural else ''} com {label} apenas no espelho local. "
+            f"{partial_corpus_hint()}"
+        )
+
     return {
         "status": "ambiguous" if plural else "found",
-        "answer": (
-            f"{'Foram' if plural else 'Foi'} localizada{'s' if plural else ''} "
-            f"{n} página{'s' if plural else ''} com {label} no espelho do DOM. "
-            f"{partial_corpus_hint()}"
-        ),
+        "answer": answer,
         "acts": acts,
-        "confidence": "medium" if not proto else "low",
+        "confidence": "high" if pmb_n else ("medium" if not proto else "low"),
         "refusal_reason": None,
         "scope_note": scope,
         "clarification_prompt": (
-            "Abra cada PDF oficial para confirmar o contexto da ocorrência."
+            "Abra cada PDF oficial para confirmar o contexto."
             if plural
             else None
         ),
-        "mode": "locator",
+        "mode": "locator_pmb" if pmb_n else "locator",
+        "pmb_hit_count": pmb_n,
+        "local_hit_count": local_n,
     }
