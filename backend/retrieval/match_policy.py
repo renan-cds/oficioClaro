@@ -109,17 +109,22 @@ def classify_token(token: str) -> str:
 
 
 def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
-    """Recorte centrado nos tokens distintivos (ou início do texto)."""
+    """Recorte centrado no token distintivo mais longo (ex. sobrenome)."""
     compact = re.sub(r"\s+", " ", (text or "")).strip()
     if len(compact) <= limit:
         return compact
-    lower = compact.lower()
+    lower = normalize(compact)
     anchors = distinctive_tokens(query) or query_tokens(query)
+    # Preferir âncora longa para não centrar em 'ana' dentro de outros nomes.
+    ordered = sorted(anchors, key=len, reverse=True)
     pos = -1
-    for token in anchors:
-        p = lower.find(token)
-        if p >= 0 and (pos < 0 or p < pos):
-            pos = p
+    for token in ordered:
+        match = re.search(
+            rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", lower
+        )
+        if match:
+            pos = match.start()
+            break
     if pos < 0:
         return compact[: limit - 1].rstrip() + "…"
     start = max(0, pos - limit // 4)

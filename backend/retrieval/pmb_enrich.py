@@ -117,25 +117,10 @@ def _scan_pdf_pages(
 def find_matching_page(
     query: str, pages: list[dict[str, Any]]
 ) -> dict[str, Any] | None:
+    """Só aceita página se TODOS os distintivos aparecerem como palavras."""
     for page in pages:
         text = page.get("text") or ""
-        if text_matches_policy(query, text):
-            return page
-    # âncora longa (sobrenome) se strict parcial
-    from backend.retrieval.match_policy import token_in_text
-
-    anchors = distinctive_tokens(query)
-    if not anchors:
-        return None
-    anchor = max(anchors, key=len)
-    if len(anchor) < 5:
-        return None
-    for page in pages:
-        text = page.get("text") or ""
-        blob = text.lower()
-        if token_in_text(anchor, blob) and all(
-            token_in_text(t, blob) for t in anchors if len(t) >= 4
-        ):
+        if text_matches_policy(query, text, strict=True):
             return page
     return None
 

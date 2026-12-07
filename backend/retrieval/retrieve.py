@@ -207,6 +207,18 @@ def retrieve(
                     sources_used.append("local_enrich")
                 match_policy = POLICY_NAME
                 if ranked:
+                    # Pós-filtro duro: trecho final precisa casar a política.
+                    ranked = [
+                        h
+                        for h in ranked
+                        if text_matches_policy(
+                            question.strip(),
+                            f"{h.get('excerpt') or ''} {h.get('title') or ''}",
+                            strict=True,
+                        )
+                    ]
+                    pmb_filtered = len(ranked)
+                if ranked:
                     pmb_cap = min(50, max(search_limit, limit, 20))
                     evidences = _tag_provenance(
                         pmb_hits_as_evidences(
