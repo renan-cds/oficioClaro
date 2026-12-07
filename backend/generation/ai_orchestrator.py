@@ -120,18 +120,41 @@ def generate_search_response(
             "Confira a grafia do nome ou busque no site oficial do DOM."
         )
     elif pmb_mode and mode == "deterministic":
-        validated["mode"] = "search_pmb"
-        n = len(validated.get("acts") or [])
-        if n:
-            validated["answer"] = (
-                f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
-                f"para “{question.strip()}” (listagem do site). "
-                "Links abrem o PDF oficial da prefeitura."
-            )
-            validated["status"] = "ambiguous" if n > 1 else "found"
+        # Recusas semânticas do determinístico (ofício interno, outro município…)
+        # prevalecem sobre o pós-processamento PMB — senão F5 vira no_evidence.
+        semantic_refusal = validated.get("refusal_reason") or base.get(
+            "refusal_reason"
+        )
+        if semantic_refusal in {
+            "out_of_scope_internal",
+            "wrong_municipality",
+            "vague_query",
+        }:
+            validated["mode"] = mode
+            validated["status"] = base.get("status") or validated.get("status")
+            validated["refusal_reason"] = semantic_refusal
+            if base.get("answer"):
+                validated["answer"] = base["answer"]
+            if base.get("clarification_prompt") is not None:
+                validated["clarification_prompt"] = base.get(
+                    "clarification_prompt"
+                )
         else:
-            validated["status"] = "not_found"
-            validated["refusal_reason"] = bag.get("refusal_reason") or "no_evidence"
+            validated["mode"] = "search_pmb"
+            n = len(validated.get("acts") or [])
+            if n:
+                validated["answer"] = (
+                    f"O portal oficial da PMB retornou {n} resultado"
+                    f"{'s' if n != 1 else ''} "
+                    f"para “{question.strip()}” (listagem do site). "
+                    "Links abrem o PDF oficial da prefeitura."
+                )
+                validated["status"] = "ambiguous" if n > 1 else "found"
+            else:
+                validated["status"] = "not_found"
+                validated["refusal_reason"] = (
+                    bag.get("refusal_reason") or "no_evidence"
+                )
     elif bag.get("refusal_reason") == "pmb_unavailable" and not evidences:
         validated["refusal_reason"] = "pmb_unavailable"
         validated["mode"] = mode
