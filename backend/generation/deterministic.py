@@ -6,7 +6,8 @@ import re
 from typing import Any
 
 from backend.ingestion.metadata import format_edition_display
-from backend.indexing.scope import build_scope_note
+from backend.indexing.scope import build_scope_note, partial_corpus_hint
+from backend.retrieval.query_parse import is_protocol_number_query
 from backend.retrieval.ranking import group_top_evidences, should_return_found
 
 VAGUE_RE = re.compile(
@@ -96,24 +97,25 @@ def build_deterministic_response(
             "clarification_prompt": "Reformule a consulta restringindo ao município de Bauru.",
         }
 
-    if VAGUE_RE.search(question.strip()) or len(question.strip()) < 20:
-        return {
-            "status": "needs_clarification",
-            "answer": (
-                "A consulta está ampla demais para localizar um ato específico. "
-                "Informe assunto, tipo de ato, período aproximado ou palavras-chave."
-            ),
-            "acts": [],
-            "confidence": "none",
-            "refusal_reason": "vague_query",
-            "scope_note": scope,
-            "clarification_prompt": (
-                "Ex.: 'portaria da sala de situação das arboviroses' "
-                "ou 'decreto de nomeação do Conselho Municipal de Saúde'."
-            ),
-        }
-
     if not evidences:
+        if VAGUE_RE.search(question.strip()) or (
+            len(question.strip()) < 12 and not is_protocol_number_query(question)
+        ):
+            return {
+                "status": "needs_clarification",
+                "answer": (
+                    "A consulta está ampla demais para localizar um ato específico. "
+                    "Informe assunto, tipo de ato, período aproximado ou palavras-chave."
+                ),
+                "acts": [],
+                "confidence": "none",
+                "refusal_reason": "vague_query",
+                "scope_note": scope,
+                "clarification_prompt": (
+                    "Ex.: 'portaria da sala de situação das arboviroses' "
+                    "ou 'decreto de nomeação do Conselho Municipal de Saúde'."
+                ),
+            }
         return {
             "status": "not_found",
             "answer": (
@@ -160,6 +162,42 @@ def build_deterministic_response(
 
     groups = group_top_evidences(evidences)
     acts = [_act_from_evidence(item) for item, _score in groups[:5]]
+
+    if is_protocol_number_query(question):
+        term = question.strip()
+        protocol_acts: list[dict[str, Any]] = []
+        seen_pages: set[tuple[str, int | None]] = set()
+        for item in evidences:
+            if term not in (item.get("text") or ""):
+                continue
+            key = (item.get("document_id") or "", item.get("page_number"))
+            if key in seen_pages:
+                continue
+            seen_pages.add(key)
+            protocol_acts.append(_act_from_evidence(item))
+            if len(protocol_acts) >= 12:
+                break
+        if not protocol_acts:
+            protocol_acts = acts
+        plural = len(protocol_acts) != 1
+        return {
+            "status": "ambiguous" if plural else "found",
+            "answer": (
+                f"{'Foram' if plural else 'Foi'} encontrada{'s' if plural else ''} "
+                f"{len(protocol_acts)} ocorrência{'s' if plural else ''} do número {term} "
+                f"no espelho local do DOM (não é número de edição). "
+                f"{partial_corpus_hint()}"
+            ),
+            "acts": protocol_acts,
+            "confidence": "low",
+            "refusal_reason": None,
+            "scope_note": scope,
+            "clarification_prompt": (
+                "Para o arquivo completo da PMB, use o portal oficial com o mesmo termo."
+                if plural
+                else None
+            ),
+        }
 
     if should_return_found(groups, question):
         act = acts[0]

@@ -32,6 +32,7 @@ def _polish_is_safe(draft: dict[str, Any], polished: str) -> bool:
     return True
 
 from backend.generation.deterministic import build_deterministic_response
+from backend.retrieval.query_parse import effective_search_limit, parse_query_filters
 from backend.generation.llm import (
     LLMUnavailableError,
     generate_with_ollama,
@@ -50,7 +51,21 @@ def generate_search_response(
     force_llm: bool | None = None,
     **filters: Any,
 ) -> dict[str, Any]:
-    evidences = search_hybrid(question, limit=limit, **filters)
+    parsed = parse_query_filters(question, filters)
+    search_limit = effective_search_limit(
+        limit, is_protocol_number=bool(parsed.get("is_protocol_number"))
+    )
+    search_filters = {
+        k: parsed[k]
+        for k in ("municipality", "edition", "year")
+        if parsed.get(k) is not None
+    }
+    evidences = search_hybrid(
+        parsed["query"],
+        limit=search_limit,
+        relax_score_gap=bool(parsed.get("is_protocol_number")),
+        **search_filters,
+    )
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"

@@ -19,13 +19,15 @@ def search_hybrid(
     question: str,
     *,
     limit: int = 10,
+    relax_score_gap: bool = False,
     **filters: Any,
 ) -> list[dict[str, Any]]:
     """
     Busca lexical com corte por folga de score.
     Quando a etapa 2 estiver habilitada, combina com vetores (RRF).
     """
-    lexical = filter_by_score_gap(search_lexical(question, limit=limit, **filters))
+    lexical_hits = search_lexical(question, limit=limit, **filters)
+    lexical = lexical_hits if relax_score_gap else filter_by_score_gap(lexical_hits)
     if _stage2_available():
         try:
             from backend.indexing.embeddings import search_vector_embeddings
