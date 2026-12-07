@@ -143,13 +143,21 @@ def score_hit(query: str, text: str) -> float:
         return 0.0
     distinctive = [t for t in tokens if t not in GENERIC_LEGAL]
     generic = [t for t in tokens if t in GENERIC_LEGAL]
-    dist_hits = sum(1 for t in distinctive if t in blob)
-    gen_hits = sum(1 for t in generic if t in blob)
+    dist_hits = sum(1 for t in distinctive if token_in_text(t, blob))
+    gen_hits = sum(1 for t in generic if token_in_text(t, blob))
     if distinctive:
         base = dist_hits / len(distinctive)
         bonus = 0.15 * (gen_hits / max(1, len(generic))) if generic else 0.0
         return min(1.0, base + bonus)
     return gen_hits / len(tokens)
+
+
+def token_in_text(token: str, blob: str) -> bool:
+    """Match por palavra (evita 'ana' ∈ 'adriana')."""
+    t = normalize(token)
+    if not t or not blob:
+        return False
+    return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", blob) is not None
 
 
 def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:
@@ -160,21 +168,21 @@ def text_matches_policy(query: str, text: str, *, strict: bool | None = None) ->
     if not blob:
         return False
     if len(distinctive) >= 2:
-        if all(t in blob for t in distinctive):
+        if all(token_in_text(t, blob) for t in distinctive):
             return True
         if not use_strict:
             anchor = max(distinctive, key=len)
-            return len(anchor) >= 5 and anchor in blob
+            return len(anchor) >= 5 and token_in_text(anchor, blob)
         # Modo estrito: ainda aceita âncora longa (sobrenome) se todos falharem.
         anchor = max(distinctive, key=len)
-        if len(anchor) >= 5 and anchor in blob:
+        if len(anchor) >= 5 and token_in_text(anchor, blob):
             return True
         return False
     tokens = query_tokens(query)
     if len(tokens) >= 2:
-        return all(t in blob for t in tokens)
+        return all(token_in_text(t, blob) for t in tokens)
     if len(tokens) == 1:
-        return tokens[0] in blob
+        return token_in_text(tokens[0], blob)
     return True
 
 

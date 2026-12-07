@@ -37,6 +37,17 @@ def test_match_rejects_homonym():
     )
 
 
+def test_match_rejects_ana_inside_adriana():
+    query = "exoneração ana beatriz corpassi"
+    assert not text_matches_policy(
+        query, "ADRIANA HELENA DOS SANTOS RODRIGUES na listagem funcional"
+    )
+    # âncora sozinha (sobrenome) ainda pode passar no modo estrito
+    assert text_matches_policy(
+        query, "Exoneração de Ana Beatriz Corpassi a pedido"
+    )
+
+
 def test_score_prefers_full_name():
     q = "renan costa dos santos"
     a = score_hit(q, "Renan's pizza")
