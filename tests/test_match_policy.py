@@ -81,6 +81,15 @@ def test_score_prefers_exoneracao_over_name_list():
     assert legal_token_in_text("exoneracao", "deixo de exonerar de oficio")
 
 
+def test_pick_portal_anchors_prefers_given_name():
+    from backend.retrieval.match_policy import pick_portal_anchors
+
+    anchors = pick_portal_anchors("exoneração renan costa dos santos")
+    assert anchors
+    assert anchors[0] == "renan"
+    assert "santos" not in anchors[:1]
+
+
 def test_rejects_tokens_from_different_people_on_same_page():
     """Renan Eric + da Costa + dos Santos ≠ Renan Costa dos Santos."""
     q = "renan costa dos santos"

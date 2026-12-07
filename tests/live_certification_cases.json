@@ -33,6 +33,18 @@
     "notes": "Portal pode não listar edições antigas no top-50; ainda assim não pode devolver o falso positivo 4205."
   },
   {
+    "id": "LIVE2c",
+    "role": "positive_renan_exoneracao_api",
+    "endpoint": "search",
+    "query": "exoneração renan costa dos santos",
+    "must_status": ["found", "ambiguous"],
+    "must_url_substr": ["do_20260228_4099.pdf"],
+    "must_excerpt_terms": ["renan", "costa", "santos"],
+    "must_excerpt_stems": ["exoner"],
+    "top_n": 5,
+    "notes": "Após fallback de espelho local / âncora 'renan'; deve achar o ato."
+  },
+  {
     "id": "LIVE3",
     "role": "protocol_parity",
     "endpoint": "locate",
