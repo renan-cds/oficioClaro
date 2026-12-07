@@ -87,14 +87,19 @@ def generate_search_response(
         pmb_payload = search_pmb_portal(question.strip())
         if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
             ranked = rank_pmb_hits(question.strip(), pmb_payload["hits"])
-            pmb_cap = min(50, max(search_limit, limit, 20))
-            pmb_ev = pmb_hits_as_evidences(
-                ranked,
-                limit=pmb_cap,
-                municipality=search_filters.get("municipality") or "Bauru",
-            )
-            if pmb_ev:
-                evidences = pmb_ev
+            if ranked:
+                pmb_cap = min(50, max(search_limit, limit, 20))
+                pmb_ev = pmb_hits_as_evidences(
+                    ranked,
+                    limit=pmb_cap,
+                    municipality=search_filters.get("municipality") or "Bauru",
+                )
+                if pmb_ev:
+                    evidences = pmb_ev
+                    pmb_mode = True
+            else:
+                # Portal listou itens, mas nenhum trecho contém os termos distintivos.
+                evidences = []
                 pmb_mode = True
     use_llm = force_llm
     if use_llm is None:

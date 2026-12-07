@@ -38,6 +38,33 @@ _STOPWORDS = frozenset(
     }
 )
 
+# Termos jurídicos frequentes — não bastam sozinhos para validar um hit PMB.
+_GENERIC_TERMS = frozenset(
+    {
+        "exoneracao",
+        "nomeacao",
+        "designacao",
+        "portaria",
+        "decreto",
+        "lei",
+        "servidor",
+        "servidora",
+        "funcionario",
+        "funcionaria",
+        "ato",
+        "publicacao",
+        "diario",
+        "oficial",
+        "municipal",
+        "secretaria",
+        "comissao",
+        "pedido",
+        "contrato",
+        "pregao",
+        "edital",
+    }
+)
+
 
 def _norm(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text or "")
@@ -85,24 +112,60 @@ def query_tokens(question: str) -> list[str]:
     ]
 
 
+def distinctive_tokens(question: str) -> list[str]:
+    """Termos que identificam a consulta (nomes, sobrenomes), não o tipo de ato."""
+    return [t for t in query_tokens(question) if t not in _GENERIC_TERMS]
+
+
+def _hit_body_text(hit: dict[str, Any]) -> str:
+    return _norm(hit.get("excerpt") or "")
+
+
+def filter_relevant_pmb_hits(query: str, hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """
+    Descarta hits do portal em que o trecho não contém os termos distintivos.
+    Evita retornar DO só por coincidência de 'Ana' + 'exoneração'.
+    """
+    if not hits:
+        return []
+    distinctive = distinctive_tokens(query)
+    if len(distinctive) >= 2:
+        strict = [h for h in hits if all(t in _hit_body_text(h) for t in distinctive)]
+        if strict:
+            return strict
+        anchor = max(distinctive, key=len)
+        if len(anchor) >= 5:
+            by_anchor = [h for h in hits if anchor in _hit_body_text(h)]
+            if by_anchor:
+                return by_anchor
+        return []
+
+    tokens = query_tokens(query)
+    if len(tokens) >= 2:
+        return [
+            h
+            for h in hits
+            if all(t in _hit_body_text(h) for t in tokens)
+        ]
+    return hits
+
+
 def rank_pmb_hits(query: str, hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Ordena hits do portal pela presença dos termos da consulta no trecho."""
     tokens = query_tokens(query)
+    distinctive = distinctive_tokens(query)
     if not tokens or not hits:
         return hits
 
-    def score_hit(hit: dict[str, Any]) -> tuple[int, int]:
-        text = _norm((hit.get("excerpt") or "") + " " + (hit.get("title") or ""))
-        matched = sum(1 for t in tokens if t in text)
+    def score_hit(hit: dict[str, Any]) -> tuple[int, int, int]:
+        text = _hit_body_text(hit)
+        matched_all = sum(1 for t in tokens if t in text)
+        matched_dist = sum(1 for t in distinctive if t in text)
         rank = int(hit.get("rank") or 0)
-        return (matched, -rank)
+        return (matched_dist, matched_all, -rank)
 
     ranked = sorted(hits, key=score_hit, reverse=True)
-    if len(tokens) >= 3:
-        best = score_hit(ranked[0])[0] if ranked else 0
-        if best >= 2:
-            return [h for h in ranked if score_hit(h)[0] >= 2]
-    return ranked
+    return filter_relevant_pmb_hits(query, ranked)
 
 
 def should_query_pmb_portal(
