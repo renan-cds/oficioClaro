@@ -41,8 +41,10 @@ from backend.generation.llm import (
     polish_answer_with_ollama,
 )
 from backend.generation.response_validator import validate_response
+from backend.ingestion.pmb_search import pmb_hits_as_evidences, search_pmb_portal
 from backend.retrieval.hybrid_search import search_hybrid
 from backend.retrieval.locate import locate_as_evidences
+from backend.retrieval.pmb_augment import should_query_pmb_portal
 
 
 def generate_search_response(
@@ -62,7 +64,8 @@ def generate_search_response(
         for k in ("municipality", "edition", "year")
         if parsed.get(k) is not None
     }
-    if parsed.get("is_protocol_number"):
+    proto = bool(parsed.get("is_protocol_number"))
+    if proto:
         evidences = locate_as_evidences(
             parsed["query"],
             limit=search_limit,
@@ -76,6 +79,21 @@ def generate_search_response(
             relax_score_gap=False,
             **search_filters,
         )
+
+    pmb_mode = False
+    if should_query_pmb_portal(
+        question, evidences, is_protocol_number=proto
+    ):
+        pmb_payload = search_pmb_portal(question.strip())
+        if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
+            pmb_ev = pmb_hits_as_evidences(
+                pmb_payload["hits"],
+                limit=search_limit,
+                municipality=search_filters.get("municipality") or "Bauru",
+            )
+            if pmb_ev:
+                evidences = pmb_ev
+                pmb_mode = True
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
@@ -110,7 +128,17 @@ def generate_search_response(
             pass
 
     validated = validate_response(raw)
-    validated["mode"] = mode
+    if pmb_mode and mode == "deterministic":
+        validated["mode"] = "search_pmb"
+        n = len(validated.get("acts") or [])
+        if n:
+            validated["answer"] = (
+                f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
+                f"para “{question.strip()}” (listagem do site). "
+                "Links abrem o PDF oficial da prefeitura."
+            )
+    else:
+        validated["mode"] = mode
     validated["evidences_preview"] = [
         {
             "chunk_id": item.get("chunk_id"),

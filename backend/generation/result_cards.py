@@ -11,7 +11,11 @@ from backend.ingestion.metadata import format_edition_display
 def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     act_type = (act.get("act_type") or "Publicação").strip()
     number = (act.get("act_number") or "").strip()
-    title = " ".join(part for part in (act_type, number) if part)
+    if act_type == "pmb_hit" and (act.get("title") or "").strip():
+        title = str(act.get("title")).strip()
+        act_type = "Publicação DOM"
+    else:
+        title = " ".join(part for part in (act_type, number) if part)
     if not title:
         title = "Ato no Diário Oficial"
 
