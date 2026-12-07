@@ -33,13 +33,20 @@ jobs:
           python scripts/run_pipeline.py --use-fixtures --skip-discovery --demo-static-export
           test -f frontend/data/search_index.json
       - name: Configurar Pages
+        id: pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
+        continue-on-error: true
       - name: Upload artefato (frontend)
+        if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend
       - name: Deploy Pages
         id: deployment
+        if: steps.pages.outcome == 'success'
         uses: actions/deploy-pages@v4
+      - name: Pages não habilitado no repositório
+        if: steps.pages.outcome != 'success'
+        run: |
+          echo "::notice::GitHub Pages ainda não está ativo neste repo."
+          echo "Ative em Settings → Pages (source: GitHub Actions) para publicar o demo estático."
