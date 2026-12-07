@@ -41,3 +41,12 @@ Log no volume: `/data/harvest_prod.log`
 ```bash
 flyctl deploy --remote-only --ha=false -a oficio-claro-bauru
 ```
+
+## Smoke pós-deploy
+
+```bash
+./scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev
+curl -sS 'https://oficio-claro-bauru.fly.dev/api/locate?q=37135' | jq '.pmb_hit_count'
+```
+
+Documentação de busca: [busca-e-modos.md](busca-e-modos.md).

@@ -29,4 +29,24 @@ else
   echo "SKIP pdf (HTTP $pdf_code) — espelhe data/raw na VPS"
 fi
 
+if [ "${SKIP_LOCATE_PMB:-0}" != "1" ]; then
+  locate_json=$(curl -sS --max-time 60 "$BASE/api/locate?q=37135" || true)
+  if [ -n "$locate_json" ]; then
+    echo "$locate_json" | python3 -c "
+import json,sys
+try:
+    d=json.load(sys.stdin)
+except json.JSONDecodeError:
+    print('SKIP locate (resposta inválida)')
+    sys.exit(0)
+n=d.get('pmb_hit_count') or 0
+mode=d.get('mode','')
+if n >= 1:
+    print('OK locate PMB:', mode, 'pmb_hit_count', n)
+else:
+    print('WARN locate: pmb_hit_count=0 (rede sem PMB ou OFICIO_PMB_SEARCH=0)')
+" || true
+  fi
+fi
+
 echo "Smoke concluído."

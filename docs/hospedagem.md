@@ -4,10 +4,11 @@
 
 | Peça | Onde fica | Limitação |
 |------|-----------|-----------|
-| Interface (HTML/CSS/JS) | **GitHub Pages** (`renan-cds.github.io/oficioClaro`) | CDN global (não é datacenter BR); **sem API, sem PDF espelhado** |
-| Busca completa + download | **Fly.io gru** — https://oficio-claro-bauru.fly.dev | Volume `oficio_data` para PDFs/índice |
-| PDFs oficiais | Link direto `www2.bauru.sp.gov.br` | Timeout fora da rede local; espelhar com harvest |
-| Cópia local | `data/raw/*.pdf` | `GET /api/pdf/{document_id}` quando espelhado |
+| Interface (HTML/CSS/JS) | **GitHub Pages** (`renan-cds.github.io/oficioClaro`) | CDN global; **sem API**, sem PMB ao vivo, sem PDF espelhado |
+| API + protocolos (paridade PMB) | **Fly.io gru** — https://oficio-claro-bauru.fly.dev | `/api/locate` consulta o portal quando `OFICIO_PMB_SEARCH=1` |
+| Busca textual (FTS/RAG) | Mesma app Fly | Só edições no volume `/data` — ver `scope_note` |
+| PDFs oficiais | Link direto `www2.bauru.sp.gov.br` | Localizador já devolve URL PMB; espelho opcional para `/api/pdf` |
+| Cópia local | `data/raw/*.pdf` no volume | `GET /api/pdf/{document_id}` quando espelhado |
 
 ## Arquitetura (decidida — R$ 0)
 
@@ -31,11 +32,16 @@ Oracle só como fallback (`deploy/oracle/`).
 
 Sem o secret, o job falha no passo do `flyctl deploy`.
 
-## Download de PDF (comportamento correto)
+## Busca e PDF
 
-1. Com API: links usam `/api/pdf/{document_id}` quando o arquivo está em `data/raw/`.  
+- **Protocolo (5+ dígitos):** cards apontam para PDF no domínio PMB via `/api/locate` (ver [busca-e-modos.md](busca-e-modos.md)).
+- **Texto:** `/api/search` sobre o índice espelhado.
+
+### Download de PDF espelhado
+
+1. Com arquivo em `data/raw`: `/api/pdf/{document_id}`.  
 2. `?download=1` força nome de arquivo no download.  
-3. Sem espelhamento: API informa URL oficial do portal (pode falhar fora da rede PMB).
+3. Resultados do localizador PMB já trazem `source_url` oficial; espelho é opcional para cache/offline.
 
 ```bash
 python scripts/harvest_dom.py --download --max 500
@@ -46,7 +52,7 @@ Deploy passo a passo: [deploy-vps.md](deploy-vps.md) e pasta `deploy/`.
 
 ## Próximo passo operacional
 
-1. Secret `FLY_API_TOKEN` + workflow **fly-deploy**  
-2. `harvest_prod.sh` via `fly ssh console -a oficio-claro-bauru`  
-3. Corrigir **pages** (falhou por falta de environment `github-pages`)  
+1. Secret `FLY_API_TOKEN` + workflow **fly-deploy** (já em uso)  
+2. Harvest incremental no volume — [corpus_e_harvest.md](corpus_e_harvest.md)  
+3. GitHub Pages: Settings → **Source: GitHub Actions** (se ainda não ativado)  
 4. Domínio opcional apontando para `*.fly.dev`

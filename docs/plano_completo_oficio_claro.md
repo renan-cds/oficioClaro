@@ -1,5 +1,7 @@
 # Ofício Claro --- Plano completo de implementação
 
+> **Atualização operacional (dez/2025):** Em produção na Fly ([oficio-claro-bauru.fly.dev](https://oficio-claro-bauru.fly.dev)): **localizador com paridade PMB** (`/api/locate`, R$ 0), **FTS** sobre espelho parcial (`/api/search`), harvest contínuo no volume `/data`. Estado e APIs: [busca-e-modos.md](busca-e-modos.md), [README](../README.md). O documento abaixo mantém a **visão e o plano acadêmico de longo prazo**.
+
 > **Projeto acadêmico:** Bacharelado em Sistemas de Informação ---
 > UNESP\
 > **Recorte:** Diário Oficial do Município de Bauru, com prioridade para

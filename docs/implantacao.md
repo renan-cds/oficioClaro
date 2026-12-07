@@ -6,8 +6,9 @@ Guia operacional das etapas 0–3 (custo R$ 0).
 
 | Etapa | Entregável | Comando / artefato |
 | --- | --- | --- |
-| 0 | Interface + fluxo | `frontend/` |
+| 0 | Interface + fluxo | `frontend/` (protocolo → `/api/locate`) |
 | 1 | Índice lexical + aceite | `python scripts/run_pipeline.py` → `quality_report.json` |
+| 1c | Localizador PMB | `backend/ingestion/pmb_search.py` — [busca-e-modos.md](busca-e-modos.md) |
 | 1b | Avaliação automática | `python scripts/run_eval.py` → `eval_report.json` |
 | 2 | Embeddings + híbrido | após `acceptance: true` ou `OFICIO_CLARO_STAGE2=1` |
 | 3 | Discovery | `docs/discovery.md` (pipeline sem `--skip-discovery`) |
@@ -63,8 +64,17 @@ python scripts/run_eval.py
 Quando `acceptance` for verdadeiro, o pipeline liga embeddings e pode
 reexportar sem `--demo`.
 
+## API em produção
+
+| Rota | Função |
+|------|--------|
+| `POST /api/search` | Perguntas — espelho FTS |
+| `GET/POST /api/locate` | Protocolos — paridade PMB (`OFICIO_PMB_SEARCH=1` na Fly) |
+
+Smoke: `./scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev`
+
 ## Limitações conhecidas
 
-- Cloud Agents podem falhar no SSL do portal Bauru; use a máquina local para aceite.
-- Pages não hospeda FastAPI, SQLite nem Ollama — apenas UI + índice JSON.
+- Cloud Agents podem falhar no SSL do portal Bauru; harvest e testes PMB na **Fly gru** ou no PC.
+- Pages não hospeda FastAPI, SQLite, locate PMB nem Ollama — apenas UI + índice JSON.
 - LLM permanece opcional e local.

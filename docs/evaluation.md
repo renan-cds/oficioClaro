@@ -34,6 +34,13 @@ termo coloquial).
 5. Consultas negativas não fabricam atos
 6. Ambiguidades pedem esclarecimento ou listam candidatos
 
+## Localizador (paridade PMB)
+
+Fora do escopo dos casos-ouro lexical, mas validado em produção:
+
+- Termo `37135` → 18 hits alinhados ao portal via `/api/locate`.
+- Teste automatizado do parser: `tests/test_pmb_search.py`.
+
 ## Como executar
 
 ```bash
