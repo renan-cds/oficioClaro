@@ -150,12 +150,19 @@ def score_hit(query: str, text: str) -> float:
     distinctive = [t for t in tokens if t not in GENERIC_LEGAL]
     generic = [t for t in tokens if t in GENERIC_LEGAL]
     dist_hits = sum(1 for t in distinctive if token_in_text(t, blob))
-    gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
     if distinctive:
         base = dist_hits / len(distinctive)
         if not generic:
             return base
-        return base + 0.35 * (gen_hits / len(generic))
+        near = nearest_legal_name_distance(query, text)
+        if near is not None and near <= 500:
+            # Mais perto do nome → maior bônus (ato da pessoa, não de terceiros).
+            proximity = 1.0 - (near / 500.0)
+            return base + 0.35 + 0.25 * proximity
+        gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
+        # Ato só longe do nome: bônus mínimo (ainda acima de listagem pura).
+        return base + 0.05 * (gen_hits / len(generic))
+    gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
     return gen_hits / len(tokens)
 
 
@@ -192,15 +199,57 @@ def query_generic_tokens(question: str) -> list[str]:
     return [t for t in query_tokens(question) if t in GENERIC_LEGAL]
 
 
-def has_legal_context(query: str, text: str) -> bool:
-    """True se o texto traz o ato jurídico pedido (quando a query o menciona)."""
+def nearest_legal_name_distance(query: str, text: str) -> int | None:
+    """
+    Distância mínima (chars normalizados) entre o sobrenome/âncora e o radical
+    do ato jurídico. Evita página que cita o nome e, longe, outras exonerações.
+    """
+    generics = query_generic_tokens(query)
+    distinctive = distinctive_tokens(query)
+    if not generics or not distinctive:
+        return None
+    blob = normalize(text)
+    if not blob:
+        return None
+    anchor = max(distinctive, key=len)
+    name_positions = [
+        m.start()
+        for m in re.finditer(
+            rf"(?<![a-z0-9]){re.escape(anchor)}(?![a-z0-9])", blob
+        )
+    ]
+    if not name_positions:
+        return None
+    stem_positions: list[int] = []
+    for gen in generics:
+        if token_in_text(gen, blob):
+            stem_positions.extend(
+                m.start()
+                for m in re.finditer(
+                    rf"(?<![a-z0-9]){re.escape(normalize(gen))}(?![a-z0-9])",
+                    blob,
+                )
+            )
+        stem = legal_stem(gen)
+        if len(stem) >= 5:
+            stem_positions.extend(
+                m.start()
+                for m in re.finditer(rf"(?<![a-z0-9]){re.escape(stem)}", blob)
+            )
+    if not stem_positions:
+        return None
+    return min(abs(n - s) for n in name_positions for s in stem_positions)
+
+
+def has_legal_context(
+    query: str, text: str, *, window: int = 500
+) -> bool:
+    """True se o ato jurídico pedido aparece perto do nome (quando a query o pede)."""
     generics = query_generic_tokens(query)
     if not generics:
         return True
-    blob = normalize(text)
-    if not blob:
-        return False
-    return any(legal_token_in_text(t, blob) for t in generics)
+    dist = nearest_legal_name_distance(query, text)
+    return dist is not None and dist <= window
 
 
 def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:

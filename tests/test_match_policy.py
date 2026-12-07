@@ -67,9 +67,17 @@ def test_score_prefers_exoneracao_over_name_list():
         "figura a servidora Ana Beatriz Corpassi, matrícula 37015, "
         "em estágio probatório: deixo de exonerar de ofício."
     )
+    far_act = (
+        "figura a servidora Ana Beatriz Corpassi, matrícula 37015, "
+        "nego-lhe provimento. "
+        + ("outros atos. " * 80)
+        + "exoneracoes: a partir 28/07/2026, portaria exonera Rafael."
+    )
     assert score_hit(q, act) > score_hit(q, listing)
+    assert score_hit(q, act) > score_hit(q, far_act)
     assert has_legal_context(q, act)
     assert not has_legal_context(q, listing)
+    assert not has_legal_context(q, far_act)
     assert legal_token_in_text("exoneracao", "deixo de exonerar de oficio")
 
 
