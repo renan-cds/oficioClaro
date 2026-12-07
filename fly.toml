@@ -8,6 +8,8 @@ primary_region = "gru"
 [env]
   OFICIO_DATA_DIR = "/data"
   OFICIO_CLARO_AUTO_LLM = "0"
+  OFICIO_CLARO_STAGE2 = "auto"
+  OFICIO_LOCAL_MIRROR_SCAN = "1"
   PORT = "8080"
 
 [http_service]

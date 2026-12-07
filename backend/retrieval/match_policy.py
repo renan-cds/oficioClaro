@@ -99,6 +99,74 @@ def distinctive_tokens(question: str) -> list[str]:
     return [t for t in query_tokens(question) if t not in GENERIC_LEGAL]
 
 
+# Sobrenomes muito comuns no BR — péssimas âncoras de portal (top-50 poluído).
+COMMON_NAME_TOKENS = frozenset(
+    {
+        "santos",
+        "silva",
+        "souza",
+        "sousa",
+        "oliveira",
+        "costa",
+        "pereira",
+        "rodrigues",
+        "almeida",
+        "nascimento",
+        "lima",
+        "araujo",
+        "fernandes",
+        "carvalho",
+        "gomes",
+        "martins",
+        "araujo",
+        "ribeiro",
+        "alves",
+        "barbosa",
+        "soares",
+        "vieira",
+        "souza",
+        "ferreira",
+        "junior",
+        "neto",
+        "filho",
+    }
+)
+
+
+def pick_portal_anchors(question: str) -> list[str]:
+    """
+    Âncoras para segunda passagem no portal.
+    Prefere prenome / token menos comum; evita 'santos'/'silva' como 1ª escolha.
+    """
+    tokens = distinctive_tokens(question)
+    if not tokens:
+        return []
+    ranked = sorted(
+        tokens,
+        key=lambda t: (
+            t in COMMON_NAME_TOKENS,
+            -len(t),
+            t,
+        ),
+    )
+    out: list[str] = []
+    for token in ranked:
+        if len(token) < 4:
+            continue
+        if token not in out:
+            out.append(token)
+    # Também tenta "prenome + último distintivo" (renan santos) se houver ≥2.
+    if len(tokens) >= 2:
+        pair = f"{tokens[0]} {tokens[-1]}"
+        if pair not in out:
+            out.append(pair)
+    if len(tokens) >= 3:
+        trio = " ".join(tokens[:3])
+        if trio not in out:
+            out.append(trio)
+    return out[:4]
+
+
 def classify_token(token: str) -> str:
     t = normalize(token)
     if t in STOPWORDS or len(t) <= 2:
@@ -257,8 +325,9 @@ def has_legal_context(
     return dist is not None and dist <= window
 
 
-# Janela máxima entre tokens consecutivos de um nome (permite "dos"/"da" no meio).
-NAME_TOKEN_MAX_GAP = 32
+# Janela máxima entre tokens consecutivos de um nome (permite "dos"/"da").
+# 20 bloqueia "Renan Eric … da Costa … dos Santos" (pessoas distintas).
+NAME_TOKEN_MAX_GAP = 20
 
 
 def distinctive_ordered_near(

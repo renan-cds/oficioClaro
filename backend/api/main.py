@@ -12,13 +12,22 @@ from fastapi.staticfiles import StaticFiles
 from backend.api.routes.documents import router as documents_router
 from backend.api.routes.locate import router as locate_router
 from backend.api.routes.search import router as search_router
-from backend.indexing.embeddings import warmup_embedding_index
 from backend.paths import ROOT
+
+
+def _safe_warmup_embeddings() -> None:
+    try:
+        from backend.indexing.embeddings import warmup_embedding_index
+
+        warmup_embedding_index()
+    except Exception:  # noqa: BLE001
+        # Embeddings opcionais — falha não derruba a API.
+        pass
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    warmup_embedding_index()
+    _safe_warmup_embeddings()
     yield
 
 

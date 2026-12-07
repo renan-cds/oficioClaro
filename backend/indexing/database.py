@@ -26,14 +26,10 @@ def connect(path: Path | None = None) -> sqlite3.Connection:
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
+    """Cria tabelas se não existirem. Nunca dá DROP (apagaria o índice em produção)."""
     conn.executescript(
         """
-        DROP TABLE IF EXISTS chunks_fts;
-        DROP TABLE IF EXISTS identifiers;
-        DROP TABLE IF EXISTS chunks;
-        DROP TABLE IF EXISTS documents;
-
-        CREATE TABLE documents (
+        CREATE TABLE IF NOT EXISTS documents (
             document_id TEXT PRIMARY KEY,
             municipality TEXT NOT NULL,
             publication_date TEXT NOT NULL,
@@ -45,7 +41,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
             page_count INTEGER NOT NULL
         );
 
-        CREATE TABLE chunks (
+        CREATE TABLE IF NOT EXISTS chunks (
             chunk_id TEXT PRIMARY KEY,
             document_id TEXT NOT NULL REFERENCES documents(document_id),
             municipality TEXT NOT NULL,
@@ -63,18 +59,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
             metadata_confidence TEXT
         );
 
-        CREATE VIRTUAL TABLE chunks_fts USING fts5(
-            chunk_id UNINDEXED,
-            document_id UNINDEXED,
-            text,
-            act_type,
-            act_number,
-            content='chunks',
-            content_rowid='rowid',
-            tokenize='unicode61 remove_diacritics 2'
-        );
-
-        CREATE TABLE identifiers (
+        CREATE TABLE IF NOT EXISTS identifiers (
             identifier_id TEXT PRIMARY KEY,
             document_id TEXT NOT NULL REFERENCES documents(document_id),
             page_number INTEGER NOT NULL,
@@ -82,10 +67,29 @@ def init_schema(conn: sqlite3.Connection) -> None:
             value_raw TEXT NOT NULL,
             value_norm TEXT NOT NULL
         );
-        CREATE INDEX idx_identifiers_norm ON identifiers(value_norm);
-        CREATE INDEX idx_identifiers_doc_page ON identifiers(document_id, page_number);
+        CREATE INDEX IF NOT EXISTS idx_identifiers_norm ON identifiers(value_norm);
+        CREATE INDEX IF NOT EXISTS idx_identifiers_doc_page ON identifiers(document_id, page_number);
         """
     )
+    # FTS5: CREATE VIRTUAL TABLE IF NOT EXISTS é suportado no SQLite recente.
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='chunks_fts'"
+    ).fetchone()
+    if row is None:
+        conn.execute(
+            """
+            CREATE VIRTUAL TABLE chunks_fts USING fts5(
+                chunk_id UNINDEXED,
+                document_id UNINDEXED,
+                text,
+                act_type,
+                act_number,
+                content='chunks',
+                content_rowid='rowid',
+                tokenize='unicode61 remove_diacritics 2'
+            )
+            """
+        )
     conn.commit()
 
 

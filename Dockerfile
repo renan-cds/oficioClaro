@@ -11,6 +11,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+# Embeddings (etapa 2): instalar sob demanda no volume —
+# ver scripts/build_embeddings_batch.py + requirements-embeddings.txt
 
 COPY backend backend
 COPY frontend frontend
