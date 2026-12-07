@@ -156,7 +156,7 @@ def pmb_hits_as_evidences(
         out.append(
             {
                 "chunk_id": f"pmb|{rank}|{url}",
-                "document_id": None,
+                "document_id": hit.get("document_id"),
                 "municipality": municipality,
                 "edition": hit.get("edition"),
                 "edition_label": hit.get("edition_label"),
@@ -174,6 +174,7 @@ def pmb_hits_as_evidences(
                 "score": 100.0,
                 "pdf_url": url,
                 "title": hit.get("title"),
+                "enriched": hit.get("enriched"),
             }
         )
     return out

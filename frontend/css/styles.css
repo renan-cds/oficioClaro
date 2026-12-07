@@ -390,6 +390,21 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.pages-fly-banner {
+  margin: 0 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(180, 90, 40, 0.35);
+  background: rgba(255, 244, 230, 0.95);
+  color: #5c3a12;
+  font-size: 0.92rem;
+}
+
+.pages-fly-banner a {
+  color: #6b4ce6;
+  font-weight: 600;
+}
+
 .tag-pmb {
   background: rgba(107, 76, 230, 0.12);
   color: var(--leaf);

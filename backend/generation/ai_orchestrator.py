@@ -50,6 +50,7 @@ def generate_search_response(
     limit: int = 10,
     force_llm: bool | None = None,
     fast_search: bool = False,
+    on_stage: Any = None,
     **filters: Any,
 ) -> dict[str, Any]:
     bag = retrieve(
@@ -59,6 +60,7 @@ def generate_search_response(
         municipality=filters.get("municipality", "Bauru"),
         edition=filters.get("edition"),
         year=filters.get("year"),
+        on_stage=on_stage,
     )
     evidences = bag["evidences"]
     pmb_mode = "pmb_portal" in bag.get("sources_used", [])
@@ -103,6 +105,8 @@ def generate_search_response(
     validated["pmb_after_filter"] = bag.get("pmb_after_filter", 0)
     validated["local_hit_count"] = bag.get("local_hit_count", 0)
     validated["duration_ms"] = bag.get("duration_ms")
+    validated["stages"] = bag.get("stages") or []
+    validated["enriched_count"] = bag.get("enriched_count") or 0
 
     if bag.get("refusal_reason") == "pmb_no_distinctive_match":
         validated["mode"] = "search_pmb"

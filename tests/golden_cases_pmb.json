@@ -1,0 +1,31 @@
+[
+  {
+    "id": "PMB1",
+    "name": "protocolo_37135",
+    "query": "37135",
+    "kind": "protocol",
+    "fixture": "fixtures/pmb/protocol_37135.html",
+    "min_hits": 2,
+    "must_match_terms": ["37135"]
+  },
+  {
+    "id": "PMB2",
+    "name": "exoneracao_corpassi_filter",
+    "query": "exoneração ana beatriz corpassi",
+    "kind": "phrase",
+    "fixture": "fixtures/pmb/exoneracao_corpassi.html",
+    "after_filter_min": 1,
+    "must_match_terms": ["corpassi"],
+    "must_not_match_terms": ["frenhe"]
+  },
+  {
+    "id": "PMB3",
+    "name": "nome_renan_page",
+    "query": "renan costa dos santos",
+    "kind": "phrase",
+    "fixture": "fixtures/pmb/nome_renan.html",
+    "min_hits": 1,
+    "expect_page": 12,
+    "must_match_terms": ["renan", "costa", "santos"]
+  }
+]

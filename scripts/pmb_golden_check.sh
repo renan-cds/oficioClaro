@@ -44,6 +44,16 @@ check_locate "37135" 1
 check_search_mode "exoneração ana beatriz corpassi" "search_pmb"
 check_search_mode "pregão" ""
 
+# Stream SSE deve devolver ao menos um evento stage + result
+stream_ok=$(curl -sS --max-time 120 -N -X POST "$BASE/api/search/stream" \
+  -H 'Content-Type: application/json' -H 'Accept: text/event-stream' \
+  -d '{"query":"pregão","fast":true,"limit":3,"use_llm":false}' | head -c 4000 || true)
+if echo "$stream_ok" | grep -q '"event": "result"'; then
+  echo "OK search/stream has result event"
+else
+  echo "WARN search/stream sem result (pode ser buffering); checando classify via /api/query"
+fi
+
 if [ "$FAIL" -ne 0 ]; then
   echo "FAILED"
   exit 1

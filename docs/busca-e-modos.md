@@ -6,6 +6,12 @@ Plano de engenharia e diagnóstico: [diagnostico_e_plano_busca_universal.md](dia
 
 **Pipeline unificado:** `classify()` → `retrieve()` → validação por `provenance` (`pmb` | `local`). Políticas em `backend/retrieval/match_policy.py` e `query_router.py`.
 
+| Rota | Uso |
+|------|-----|
+| `POST /api/query` | Unificada (protocolo → locate; texto → search) |
+| `POST /api/search/stream` | SSE com etapas reais (`stage` → `result`) |
+| Enrich PDF | Se HTML do PMB não tem o sobrenome, lê JSON/PDF em `/data` (`OFICIO_PMB_ENRICH=1`) |
+
 ## URL de produção
 
 - **API + interface:** https://oficio-claro-bauru.fly.dev/

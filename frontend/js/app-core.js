@@ -244,26 +244,34 @@
       }
     }
 
+    function mapStageToIndex(stageName) {
+      if (stageName === "classify") return 0;
+      if (stageName.startsWith("local")) return 1;
+      if (
+        stageName.startsWith("pmb") ||
+        stageName === "skip_pmb"
+      ) {
+        return 2;
+      }
+      return 3;
+    }
+
+    function applyLiveStage(stageName) {
+      const label =
+        window.OficioClaroSearch?.stageLabel?.(stageName) || stageName;
+      const idx = mapStageToIndex(stageName);
+      renderProcessSteps(idx, label);
+      if (stageName === "pmb_portal" || stageName === "pmb_enrich") {
+        processEl?.classList.add("is-slow");
+      }
+    }
+
     function startProcessAnimation(query) {
-      const hints = [
-        "analisando termos…",
-        "consultando espelho local…",
-        "consultando portal oficial da PMB…",
-        "montando referências…",
-      ];
-      let hintIndex = 0;
-      let stepIndex = 1;
-      renderProcessSteps(stepIndex, hints[0]);
+      renderProcessSteps(0, "iniciando…");
       processPulseTimer = setInterval(() => {
         if (processEl) processEl.classList.toggle("is-pulse");
       }, 700);
-      processBusyTimer = setInterval(() => {
-        hintIndex = (hintIndex + 1) % hints.length;
-        if (hintIndex === 2) stepIndex = 2;
-        if (hintIndex === 3) stepIndex = 3;
-        renderProcessSteps(stepIndex, hints[hintIndex]);
-        if (hintIndex === 2 && processEl) processEl.classList.add("is-slow");
-      }, 2200);
+      // Fallback se o stream não emitir estágios (protocolo / locate).
       if (/\d{5,}/.test(String(query || "").trim())) {
         renderProcessSteps(2, "consultando portal oficial da PMB…");
       }
@@ -357,14 +365,15 @@
       });
     }
 
-    if (
-      window.OficioClaroSearch?.preferStaticMode?.() &&
-      statusEl
-    ) {
-      setStatus(
-        "Modo demo (Pages): só o índice estático — sem paridade com o portal PMB. Use https://oficio-claro-bauru.fly.dev para buscas completas.",
-        "error"
-      );
+    if (window.OficioClaroSearch?.preferStaticMode?.()) {
+      const banner = document.getElementById("pages-fly-banner");
+      if (banner) banner.hidden = false;
+      if (statusEl) {
+        setStatus(
+          "Modo demo (Pages): só o índice estático — sem paridade com o portal PMB.",
+          "error"
+        );
+      }
     }
 
     if (!form) return;
@@ -399,6 +408,8 @@
           fast: true,
           use_llm: false,
           limit: 20,
+          stream: true,
+          onStage: applyLiveStage,
         });
         clearTimeout(slowStatusTimer);
         saveRecent(query);
@@ -417,7 +428,10 @@
           } else if (payload.mode === "ollama") {
             modePill.textContent = "com IA";
           } else if (payload.mode === "search_pmb") {
-            modePill.textContent = "portal PMB";
+            modePill.textContent =
+              (payload.enriched_count || 0) > 0
+                ? "portal PMB + PDF"
+                : "portal PMB";
           } else {
             modePill.textContent = "busca rápida";
           }

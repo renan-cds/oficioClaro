@@ -1,8 +1,23 @@
 /**
  * Cliente de busca do Ofício Claro.
- * Padrão rápido: FTS5 local, sem Ollama na primeira resposta.
+ * Preferência: /api/query (router) + stream SSE para progresso real.
  */
 (function () {
+  const STAGE_LABELS = {
+    classify: "Entendendo sua pergunta",
+    local_index: "Consultando o espelho local",
+    local_done: "Espelho local consultado",
+    pmb_portal: "Consultando o portal oficial da PMB",
+    pmb_filter: "Filtrando trechos do portal",
+    pmb_enrich: "Lendo PDF espelhado para achar o nome",
+    pmb_enrich_done: "Enriquecimento do PDF concluído",
+    pmb_done: "Portal PMB consultado",
+    pmb_unavailable: "Portal PMB indisponível nesta rede",
+    pmb_empty: "Portal sem resultados",
+    skip_pmb: "Busca só no espelho local",
+    done: "Organizando os resultados",
+  };
+
   function preferStaticMode() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("static") === "1") {
@@ -10,6 +25,58 @@
     }
     const host = window.location.hostname || "";
     return host.endsWith("github.io");
+  }
+
+  function stageLabel(name) {
+    return STAGE_LABELS[name] || name;
+  }
+
+  async function searchViaStream(origin, body, onStage) {
+    const response = await fetch(`${origin}/api/search/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`Falha no stream (${response.status})`);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let payload = null;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() || "";
+      for (const chunk of parts) {
+        const line = chunk
+          .split("\n")
+          .map((l) => l.trim())
+          .find((l) => l.startsWith("data:"));
+        if (!line) continue;
+        let data;
+        try {
+          data = JSON.parse(line.replace(/^data:\s*/, ""));
+        } catch {
+          continue;
+        }
+        if (data.event === "stage" && typeof onStage === "function") {
+          onStage(data.stage, data.detail || {});
+        }
+        if (data.event === "result") {
+          payload = data.payload;
+        }
+        if (data.event === "error") {
+          throw new Error(data.message || "erro no stream");
+        }
+      }
+    }
+    if (!payload) {
+      throw new Error("Stream sem resultado final");
+    }
+    return payload;
   }
 
   async function searchActs(query, options) {
@@ -26,21 +93,44 @@
     const useLocator =
       opts.locator === true || /^\d{5,}$/.test(trimmed);
     const origin =
-      opts.apiOrigin || opts.apiUrl?.replace(/\/api\/search\/?$/, "") ||
+      opts.apiOrigin ||
+      opts.apiUrl?.replace(/\/api\/(search|locate|query)\/?$/, "") ||
       window.location.origin;
-    const apiUrl = `${origin}${useLocator ? "/api/locate" : "/api/search"}`;
+
+    const searchBody = {
+      query: trimmed,
+      limit: Math.max(limit, useLocator ? 20 : limit),
+      use_llm: useLlm,
+      fast,
+    };
 
     try {
-      const response = await fetch(apiUrl, {
+      // Protocolo: locate direto (paridade). Texto: stream com etapas reais.
+      if (useLocator) {
+        const response = await fetch(`${origin}/api/query`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(searchBody),
+        });
+        if (!response.ok) {
+          throw new Error(`Falha na busca (${response.status})`);
+        }
+        return response.json();
+      }
+
+      if (opts.onStage || opts.stream !== false) {
+        try {
+          return await searchViaStream(origin, searchBody, opts.onStage);
+        } catch (streamErr) {
+          console.warn("stream fallback", streamErr);
+        }
+      }
+
+      const response = await fetch(`${origin}/api/search`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          useLocator
-            ? { q: trimmed, limit: Math.max(limit, 20) }
-            : { query, limit, use_llm: useLlm, fast }
-        ),
+        body: JSON.stringify(searchBody),
       });
-
       if (!response.ok) {
         throw new Error(`Falha na busca (${response.status})`);
       }
@@ -53,5 +143,9 @@
     }
   }
 
-  window.OficioClaroSearch = { searchActs, preferStaticMode };
+  window.OficioClaroSearch = {
+    searchActs,
+    preferStaticMode,
+    stageLabel,
+  };
 })();
