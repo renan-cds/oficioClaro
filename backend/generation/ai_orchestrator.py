@@ -42,6 +42,7 @@ from backend.generation.llm import (
 )
 from backend.generation.response_validator import validate_response
 from backend.retrieval.hybrid_search import search_hybrid
+from backend.retrieval.locate import locate_as_evidences
 
 
 def generate_search_response(
@@ -61,13 +62,20 @@ def generate_search_response(
         for k in ("municipality", "edition", "year")
         if parsed.get(k) is not None
     }
-    evidences = search_hybrid(
-        parsed["query"],
-        limit=search_limit,
-        fast_search=fast_search,
-        relax_score_gap=bool(parsed.get("is_protocol_number")),
-        **search_filters,
-    )
+    if parsed.get("is_protocol_number"):
+        evidences = locate_as_evidences(
+            parsed["query"],
+            limit=search_limit,
+            municipality=search_filters.get("municipality"),
+        )
+    else:
+        evidences = search_hybrid(
+            parsed["query"],
+            limit=search_limit,
+            fast_search=fast_search,
+            relax_score_gap=False,
+            **search_filters,
+        )
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"

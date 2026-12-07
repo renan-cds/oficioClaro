@@ -1,0 +1,69 @@
+"""Localizador — listagem determinística por número/protocolo."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+
+from backend.generation.result_cards import act_to_result_card
+from backend.retrieval.locate import build_locate_response
+
+router = APIRouter(prefix="/api", tags=["locate"])
+
+
+class LocateRequest(BaseModel):
+    q: str = Field(..., min_length=1, description="Número de protocolo, ato ou termo exato")
+    limit: int = Field(30, ge=1, le=80)
+    municipality: str | None = "Bauru"
+
+
+class LocateResponse(BaseModel):
+    status: Literal["found", "ambiguous", "not_found"]
+    answer: str
+    acts: list[dict[str, Any]]
+    confidence: str
+    refusal_reason: str | None = None
+    scope_note: str | None = None
+    clarification_prompt: str | None = None
+    mode: str = "locator"
+    result_cards: list[dict[str, Any]] = Field(default_factory=list)
+    hit_count: int = 0
+
+
+@router.get("/locate", response_model=LocateResponse)
+def locate_get(
+    q: str = Query(..., min_length=1),
+    limit: int = Query(30, ge=1, le=80),
+    municipality: str | None = Query("Bauru"),
+) -> LocateResponse:
+    return _locate(q, limit=limit, municipality=municipality)
+
+
+@router.post("/locate", response_model=LocateResponse)
+def locate_post(body: LocateRequest) -> LocateResponse:
+    return _locate(body.q, limit=body.limit, municipality=body.municipality)
+
+
+def _locate(
+    q: str,
+    *,
+    limit: int,
+    municipality: str | None,
+) -> LocateResponse:
+    payload = build_locate_response(q, limit=limit, municipality=municipality)
+    acts = payload.get("acts", [])
+    cards = [act_to_result_card(act) for act in acts[:limit]]
+    return LocateResponse(
+        status=payload.get("status", "not_found"),
+        answer=payload.get("answer", ""),
+        acts=acts,
+        confidence=payload.get("confidence", "none"),
+        refusal_reason=payload.get("refusal_reason"),
+        scope_note=payload.get("scope_note"),
+        clarification_prompt=payload.get("clarification_prompt"),
+        mode="locator",
+        result_cards=cards,
+        hit_count=len(acts),
+    )
