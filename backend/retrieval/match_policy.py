@@ -138,7 +138,8 @@ def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
 
 def score_hit(query: str, text: str) -> float:
     """
-    Score 0–1: prioriza tokens distintivos; genéricos pesam menos.
+    Score: distintivos obrigatórios + bônus se o ato jurídico da query aparecer.
+    Sem teto em 1.0 — listagens só com o nome ficam abaixo do ato (exonerar…).
     """
     tokens = query_tokens(query)
     if not tokens:
@@ -149,11 +150,12 @@ def score_hit(query: str, text: str) -> float:
     distinctive = [t for t in tokens if t not in GENERIC_LEGAL]
     generic = [t for t in tokens if t in GENERIC_LEGAL]
     dist_hits = sum(1 for t in distinctive if token_in_text(t, blob))
-    gen_hits = sum(1 for t in generic if token_in_text(t, blob))
+    gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
     if distinctive:
         base = dist_hits / len(distinctive)
-        bonus = 0.15 * (gen_hits / max(1, len(generic))) if generic else 0.0
-        return min(1.0, base + bonus)
+        if not generic:
+            return base
+        return base + 0.35 * (gen_hits / len(generic))
     return gen_hits / len(tokens)
 
 
@@ -163,6 +165,42 @@ def token_in_text(token: str, blob: str) -> bool:
     if not t or not blob:
         return False
     return re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", blob) is not None
+
+
+def legal_stem(token: str) -> str:
+    """Radical curto de termo jurídico (exoneração→exoner, nomeação→nomea)."""
+    t = normalize(token)
+    for suf in ("acoes", "acao", "coes", "cao", "mento"):
+        if t.endswith(suf) and len(t) - len(suf) >= 4:
+            return t[: len(t) - len(suf)]
+    return t
+
+
+def legal_token_in_text(token: str, blob: str) -> bool:
+    """
+    Match de termo jurídico com radical (exoneração casa com 'exonerar'/'exonera').
+    """
+    if token_in_text(token, blob):
+        return True
+    stem = legal_stem(token)
+    if len(stem) >= 5:
+        return re.search(rf"(?<![a-z0-9]){re.escape(stem)}", blob) is not None
+    return False
+
+
+def query_generic_tokens(question: str) -> list[str]:
+    return [t for t in query_tokens(question) if t in GENERIC_LEGAL]
+
+
+def has_legal_context(query: str, text: str) -> bool:
+    """True se o texto traz o ato jurídico pedido (quando a query o menciona)."""
+    generics = query_generic_tokens(query)
+    if not generics:
+        return True
+    blob = normalize(text)
+    if not blob:
+        return False
+    return any(legal_token_in_text(t, blob) for t in generics)
 
 
 def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:

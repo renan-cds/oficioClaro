@@ -64,3 +64,76 @@ def test_policy_still_rejects_frenhe():
         "exoneração ana beatriz corpassi",
         "em substituição a Ana Beatriz Frenhe",
     )
+
+
+def test_enrich_prefers_legal_act_over_name_list(tmp_path, monkeypatch):
+    monkeypatch.setenv("OFICIO_PMB_ENRICH", "1")
+    monkeypatch.setattr("backend.retrieval.pmb_enrich.EXTRACTED_DIR", tmp_path)
+    monkeypatch.setattr("backend.retrieval.pmb_enrich.RAW_DIR", tmp_path)
+
+    list_id = "dom_20260919_4180"
+    act_id = "dom_20260709_4151"
+    (tmp_path / f"{list_id}.json").write_text(
+        __import__("json").dumps(
+            {
+                "document_id": list_id,
+                "pages": [
+                    {
+                        "page_number": 5,
+                        "text": (
+                            "ANA ANGELICA LOPES BOTELHO 0053300638 "
+                            "ANA BEATRIZ CORPASSI 0053300692 ANA C M OLIVEIRA"
+                        ),
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / f"{act_id}.json").write_text(
+        __import__("json").dumps(
+            {
+                "document_id": act_id,
+                "pages": [
+                    {
+                        "page_number": 4,
+                        "text": (
+                            "figura a servidora Ana Beatriz Corpassi, "
+                            "matrícula 37015, Agente Comunitário de Saúde, "
+                            "em estágio probatório: deixo de exonerar de ofício."
+                        ),
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    hits = [
+        {
+            "rank": 1,
+            "title": "DO 4.180 - 19/09/2026",
+            "excerpt": "listagem funcional",
+            "source_url": (
+                "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/"
+                "2026/09/do_20260919_4180.pdf"
+            ),
+        },
+        {
+            "rank": 2,
+            "title": "DO 4.151 - 09/07/2026",
+            "excerpt": "header do diario",
+            "source_url": (
+                "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/"
+                "2026/07/do_20260709_4151.pdf"
+            ),
+        },
+    ]
+    ranked = enrich_pmb_hits(
+        "exoneração ana beatriz corpassi", hits, max_scan=5, max_downloads=5
+    )
+    assert ranked
+    assert "4151" in (ranked[0].get("source_url") or "")
+    assert ranked[0].get("page_number") == 4
+    # listagem pura não deve aparecer quando há ato jurídico
+    assert all("4180" not in (h.get("source_url") or "") for h in ranked)

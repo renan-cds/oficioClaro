@@ -1,6 +1,8 @@
 from backend.retrieval.match_policy import (
     classify_token,
     distinctive_tokens,
+    has_legal_context,
+    legal_token_in_text,
     score_hit,
     text_matches_policy,
 )
@@ -53,6 +55,22 @@ def test_score_prefers_full_name():
     a = score_hit(q, "Renan's pizza")
     b = score_hit(q, "Nomeação de Renan Costa dos Santos")
     assert b > a
+
+
+def test_score_prefers_exoneracao_over_name_list():
+    q = "exoneração ana beatriz corpassi"
+    listing = (
+        "ANA ANGELICA LOPES BOTELHO 0053300638 ANA BEATRIZ CORPASSI "
+        "0053300692 ANA C M OLIVEIRA"
+    )
+    act = (
+        "figura a servidora Ana Beatriz Corpassi, matrícula 37015, "
+        "em estágio probatório: deixo de exonerar de ofício."
+    )
+    assert score_hit(q, act) > score_hit(q, listing)
+    assert has_legal_context(q, act)
+    assert not has_legal_context(q, listing)
+    assert legal_token_in_text("exoneracao", "deixo de exonerar de oficio")
 
 
 def test_token_classes():
