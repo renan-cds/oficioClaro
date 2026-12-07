@@ -48,12 +48,16 @@ viva bate na API de produção e exige:
 
 | Tipo | Exemplo | O que prova |
 | --- | --- | --- |
-| Gabarito positivo | Corpassi → `do_20260709_4151.pdf` | URL oficial no top-N |
-| Caso retido | Renan → `do_20260228_4099.pdf` | Não foi o alvo do último ajuste |
+| Gabarito positivo (API) | Corpassi → `do_20260709_4151.pdf` | URL oficial no top-N |
+| Caso retido (PDF direto) | Renan em `do_20260228_4099.pdf` p.3 | Política/OCR sem o ajuste “à medida” |
+| Janela do portal | Renan via `/api/search` | Não devolver falso positivo se a edição saiu do top-50 |
 | Paridade | `37135` ≥ 18 hits | Portal vivo |
 | Homônimo negativo | Frenhe ≠ Corpassi/4151 | Não troca pessoa |
 | Tokens espalhados | rejeita DO 4205 (Renan Eric ≠ Renan Costa) | Nome contíguo |
 | Escopo | ofício interno → `out_of_scope_internal` | Recusa semântica |
+
+O portal PMB só devolve ~50 hits recentes: edições antigas precisam de harvest
+local ou `direct_pdf` na certificação. Um único gabarito recente não basta.
 
 ```bash
 python scripts/certify_live_search.py https://oficio-claro-bauru.fly.dev

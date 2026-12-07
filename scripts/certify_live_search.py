@@ -8,6 +8,11 @@ Uso:
 
 Critério: cada caso em tests/live_certification_cases.json precisa passar.
 Casos retidos (held-out) e negativos existem para evitar overfitting a um gabarito.
+
+Tipos de endpoint:
+  - search / locate: batem na API publicada
+  - direct_pdf: baixa o PDF oficial e aplica a mesma política de match
+    (prova o caso retido mesmo quando caiu da janela ~50 do portal)
 """
 
 from __future__ import annotations
@@ -15,12 +20,15 @@ from __future__ import annotations
 import json
 import re
 import sys
+import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
 CASES = json.loads(
     (ROOT / "tests" / "live_certification_cases.json").read_text(encoding="utf-8")
 )
@@ -54,8 +62,9 @@ def _check_search(base: str, case: dict) -> list[str]:
         },
     )
     status = payload.get("status")
-    if case.get("must_status") and status not in case["must_status"]:
-        errors.append(f"status={status} expected {case['must_status']}")
+    allowed = case.get("must_status") or case.get("allow_status")
+    if allowed and status not in allowed:
+        errors.append(f"status={status} expected {allowed}")
     if case.get("must_refusal"):
         if payload.get("refusal_reason") != case["must_refusal"]:
             errors.append(
@@ -104,6 +113,64 @@ def _check_locate(base: str, case: dict) -> list[str]:
     return errors
 
 
+def _check_direct_pdf(case: dict) -> list[str]:
+    """Baixa PDF oficial e aplica match_policy (caso retido fora da janela PMB)."""
+    errors: list[str] = []
+    pdf_url = case.get("pdf_url")
+    if not pdf_url:
+        return ["pdf_url ausente"]
+    try:
+        import fitz
+    except ImportError:
+        return ["pymupdf/fitz ausente neste ambiente"]
+
+    from backend.retrieval.match_policy import (
+        distinctive_ordered_near,
+        has_legal_context,
+        text_matches_policy,
+    )
+
+    req = urllib.request.Request(pdf_url, headers={"User-Agent": "oficioClaro-certify/1"})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as resp:
+            data = resp.read()
+    except urllib.error.URLError as exc:
+        return [f"download fail: {exc}"]
+    if not data.startswith(b"%PDF"):
+        return ["conteúdo não é PDF"]
+
+    query = case["query"]
+    matched_page = None
+    matched_text = ""
+    with tempfile.NamedTemporaryFile(suffix=".pdf") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        with fitz.open(tmp.name) as doc:
+            for index in range(doc.page_count):
+                text = doc.load_page(index).get_text("text") or ""
+                if text_matches_policy(query, text, strict=True):
+                    matched_page = index + 1
+                    matched_text = text
+                    break
+
+    if matched_page is None:
+        return ["nenhuma página passou text_matches_policy(strict)"]
+    if case.get("must_page") and int(case["must_page"]) != matched_page:
+        errors.append(f"page={matched_page} expected {case['must_page']}")
+    if not distinctive_ordered_near(query, matched_text):
+        errors.append("distinctive_ordered_near falhou na página casada")
+    blob = _norm(matched_text)
+    for term in case.get("must_excerpt_terms") or []:
+        if _norm(term) not in blob:
+            errors.append(f"missing term {term!r} na página {matched_page}")
+    for stem in case.get("must_excerpt_stems") or []:
+        if not re.search(rf"(?<![a-z0-9]){re.escape(_norm(stem))}", blob):
+            errors.append(f"missing stem {stem!r} na página {matched_page}")
+    if case.get("must_excerpt_stems") and not has_legal_context(query, matched_text):
+        errors.append("has_legal_context falhou (ato longe do nome?)")
+    return errors
+
+
 def main() -> int:
     base = sys.argv[1] if len(sys.argv) > 1 else "https://oficio-claro-bauru.fly.dev"
     print(f"certify_live_search → {base}")
@@ -112,8 +179,11 @@ def main() -> int:
         cid = case["id"]
         role = case.get("role")
         try:
-            if case.get("endpoint") == "locate":
+            endpoint = case.get("endpoint")
+            if endpoint == "locate":
                 errors = _check_locate(base, case)
+            elif endpoint == "direct_pdf":
+                errors = _check_direct_pdf(case)
             else:
                 errors = _check_search(base, case)
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:

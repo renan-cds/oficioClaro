@@ -13,15 +13,24 @@
   },
   {
     "id": "LIVE2",
-    "role": "positive_held_out",
+    "role": "positive_held_out_pdf",
+    "endpoint": "direct_pdf",
+    "query": "renan costa dos santos",
+    "pdf_url": "https://www2.bauru.sp.gov.br/arquivos/sist_diariooficial/2026/02/do_20260228_4099.pdf",
+    "must_page": 3,
+    "must_excerpt_terms": ["renan", "costa", "santos"],
+    "must_excerpt_stems": ["exoner"],
+    "notes": "Caso retido fora da janela recente do portal (~50 hits). Certifica política/PDF direto, sem depender do ranking HTML."
+  },
+  {
+    "id": "LIVE2b",
+    "role": "portal_window_note",
     "endpoint": "search",
     "query": "renan costa dos santos",
-    "must_status": ["found", "ambiguous"],
-    "must_url_substr": ["do_20260228_4099.pdf"],
-    "must_excerpt_terms": ["renan", "costa", "santos"],
-    "must_not_excerpt_terms": ["wanderson", "eric da silva"],
+    "allow_status": ["found", "ambiguous", "not_found"],
+    "must_not_url_substr": ["do_20261126_4205.pdf"],
     "top_n": 5,
-    "notes": "Caso retido (fixture PMB antiga). Não foi o alvo do último patch de Corpassi."
+    "notes": "Portal pode não listar edições antigas no top-50; ainda assim não pode devolver o falso positivo 4205."
   },
   {
     "id": "LIVE3",
