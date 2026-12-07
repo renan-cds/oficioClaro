@@ -26,6 +26,13 @@ print("quality", write_quality_report())
 PY
 }
 
+if [ "${IDENTIFIERS_ONLY:-0}" = "1" ]; then
+  echo ">> Só tabela identifiers (sem rechunk)"
+  python scripts/refresh_identifiers_index.py
+  echo "=== fim identifiers $(date -Is) ==="
+  exit 0
+fi
+
 if [ "${INDEX_ONLY:-0}" = "1" ]; then
   _run_index
   python -c "from pathlib import Path; print('extracted_files=', len(list(Path('${OFICIO_DATA_DIR}/extracted').glob('*.json'))))"

@@ -24,6 +24,12 @@ on:
       deploy_first:
         description: Deploy da imagem antes do harvest (1=sim)
         default: "1"
+      identifiers_only:
+        description: Só atualizar tabela identifiers (1=sim, leve)
+        default: "0"
+      fill_gap_years:
+        description: Descobrir/baixar lacunas 2022–2025 (1=sim)
+        default: "0"
 
 permissions:
   contents: read
@@ -67,8 +73,31 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl deploy --remote-only --ha=false -a "$FLY_APP"
 
+      - name: Lacunas 2022–2025 (descoberta + download)
+        if: inputs.fill_gap_years == '1'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 10
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data bash scripts/harvest_gap_years.sh '"${{ inputs.max_download }}"'"'
+
+      - name: Atualizar identifiers (leve)
+        if: inputs.identifiers_only == '1'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          flyctl machine start "$FLY_MACHINE" -a "$FLY_APP" || true
+          sleep 8
+          flyctl machine exec "$FLY_MACHINE" -a "$FLY_APP" --timeout 600 \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data IDENTIFIERS_ONLY=1 bash scripts/reindex_fly_incremental.sh"'
+          flyctl ssh console -a "$FLY_APP" -C \
+            'sh -lc "cd /app && OFICIO_DATA_DIR=/data python -c \"import sqlite3; c=sqlite3.connect(\\\"/data/index/oficio_claro.db\\\"); print(\\\"identifiers=\\\", c.execute(\\\"SELECT COUNT(*) FROM identifiers\\\").fetchone()[0])\""' \
+            || true
+
       - name: Descobrir edições no portal
-        if: inputs.skip_discover != '1'
+        if: inputs.skip_discover != '1' && inputs.fill_gap_years != '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
@@ -97,6 +126,7 @@ jobs:
             'sh -lc "cd /app && OFICIO_DATA_DIR=/data python scripts/harvest_dom.py --write-merged-sources"'
 
       - name: Reindexar em rodadas (volume /data)
+        if: inputs.identifiers_only != '1'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |

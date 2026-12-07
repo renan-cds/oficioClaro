@@ -147,6 +147,50 @@ def insert_identifiers(
     return count
 
 
+def ensure_identifiers_schema(conn: sqlite3.Connection) -> None:
+    conn.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS identifiers (
+            identifier_id TEXT PRIMARY KEY,
+            document_id TEXT NOT NULL,
+            page_number INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            value_raw TEXT NOT NULL,
+            value_norm TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_identifiers_norm ON identifiers(value_norm);
+        CREATE INDEX IF NOT EXISTS idx_identifiers_doc_page
+            ON identifiers(document_id, page_number);
+        """
+    )
+
+
+def refresh_identifiers_index(
+    *,
+    extracted_dir: Path | None = None,
+    index_dir: Path | None = None,
+) -> dict[str, Any]:
+    """Reconstrói só a tabela identifiers (leve; não rechunka o corpus)."""
+    from backend.paths import EXTRACTED_DIR
+
+    extracted = extracted_dir or EXTRACTED_DIR
+    path = db_path(index_dir)
+    conn = connect(path)
+    try:
+        ensure_identifiers_schema(conn)
+        conn.execute("DELETE FROM identifiers")
+        total = rebuild_identifiers_from_extracted(conn, extracted)
+        conn.commit()
+        return {
+            "status": "ok",
+            "db_path": str(path),
+            "identifiers": total,
+            "extracted_files": len(list(extracted.glob("*.json"))),
+        }
+    finally:
+        conn.close()
+
+
 def rebuild_identifiers_from_extracted(
     conn: sqlite3.Connection, extracted_dir: Path
 ) -> int:
