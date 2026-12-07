@@ -97,6 +97,10 @@ def generate_search_response(
                 if pmb_ev:
                     evidences = pmb_ev
                     pmb_mode = True
+            else:
+                # Portal listou itens, mas nenhum trecho contém os termos distintivos.
+                evidences = []
+                pmb_mode = True
     use_llm = force_llm
     if use_llm is None:
         use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
