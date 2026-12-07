@@ -131,12 +131,15 @@ def generate_search_response(
     if pmb_mode and mode == "deterministic":
         validated["mode"] = "search_pmb"
         n = len(validated.get("acts") or [])
-        if n:
-            validated["answer"] = (
-                f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
-                f"para “{question.strip()}” (listagem do site). "
-                "Links abrem o PDF oficial da prefeitura."
-            )
+        validated["answer"] = (
+            f"O portal oficial da PMB retornou {n} resultado{'s' if n != 1 else ''} "
+            f"para “{question.strip()}” (listagem do site). "
+            "Links abrem o PDF oficial da prefeitura."
+        )
+        if n > 1:
+            validated["status"] = "ambiguous"
+        elif n == 1:
+            validated["status"] = "found"
     else:
         validated["mode"] = mode
     validated["evidences_preview"] = [

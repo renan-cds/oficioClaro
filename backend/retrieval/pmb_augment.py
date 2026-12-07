@@ -48,12 +48,21 @@ def _norm(text: str) -> str:
 
 
 def phrase_covered_by_evidences(question: str, evidences: list[dict[str, Any]]) -> bool:
-    """True só se um mesmo trecho local contiver a frase (evita falso positivo no FTS)."""
-    words = [
-        w
-        for w in _norm(question).split()
-        if len(w) > 2 and w not in _STOPWORDS
-    ]
+    """True só se um mesmo trecho local contiver a consulta (evita FTS por palavras soltas)."""
+    full = _norm(question)
+    parts = full.split()
+    if len(parts) < 2:
+        return True
+
+    # Nomes e frases longas: exige a sequência completa em um trecho.
+    if len(parts) >= 3:
+        for item in evidences[:10]:
+            text = _norm(item.get("text") or "")
+            if text and full in text:
+                return True
+        return False
+
+    words = [w for w in parts if len(w) > 2 and w not in _STOPWORDS]
     if len(words) < 2:
         return True
     phrase = " ".join(words)
@@ -63,7 +72,7 @@ def phrase_covered_by_evidences(question: str, evidences: list[dict[str, Any]]) 
             continue
         if phrase in text:
             return True
-        if len(words) >= 2 and all(w in text for w in words):
+        if all(w in text for w in words):
             return True
     return False
 

@@ -33,6 +33,27 @@ def _get_chunk(conn: sqlite3.Connection, chunk_id: str) -> sqlite3.Row | None:
     ).fetchone()
 
 
+def _is_portal_mirror_act(act: dict[str, Any]) -> bool:
+    if act.get("act_type") == "pmb_hit":
+        return True
+    chunk_ids = act.get("chunk_ids") or []
+    return bool(chunk_ids) and str(chunk_ids[0]).startswith("pmb|")
+
+
+def validate_portal_act(act: dict[str, Any]) -> dict[str, Any]:
+    """Ato vindo do portal PMB ao vivo — sem entrada no SQLite local."""
+    url = (act.get("source_url") or "").split("#")[0]
+    if not url.startswith("https://www2.bauru.sp.gov.br/"):
+        raise ValidationError("source_url PMB inválida")
+    excerpt = (act.get("excerpt") or act.get("title") or "").strip()
+    if not excerpt:
+        raise ValidationError("excerpt obrigatório")
+    validated = dict(act)
+    validated["source_url"] = act.get("source_url") or url
+    validated["mirror_source"] = "pmb_portal"
+    return validated
+
+
 def validate_act(
     act: dict[str, Any],
     *,
@@ -43,6 +64,9 @@ def validate_act(
 
     Rejeita número de ato ausente das evidências/metadados validados.
     """
+    if _is_portal_mirror_act(act):
+        return validate_portal_act(act)
+
     owns_conn = conn is None
     db = conn or connect(db_path())
     try:
