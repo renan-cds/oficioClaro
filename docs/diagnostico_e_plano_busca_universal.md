@@ -164,3 +164,16 @@ Branch `cursor/busca-universal-1b21`:
 ```bash
 ./scripts/pmb_golden_check.sh https://oficio-claro-bauru.fly.dev
 ```
+
+## 9. Pendências fechadas (enrich + UX)
+
+| Item | Status |
+|------|--------|
+| **B4** `enrich_hit_from_pdf` | `backend/retrieval/pmb_enrich.py` — JSON/`data/raw` quando HTML não tem distintivos |
+| **E1** `/api/query` | Router unificado protocolo→locate / texto→search |
+| **E2** progresso real | `POST /api/search/stream` (SSE) + UI `onStage` |
+| **E3** banner Pages | `#pages-fly-banner` → Fly |
+| **F2** golden PMB | `tests/golden_cases_pmb.json` + `test_golden_cases_pmb.py` |
+| **F3** métricas | `stages`, `enriched_count`, log `retrieve phrase …` |
+
+Variáveis: `OFICIO_PMB_ENRICH=1` (padrão), `OFICIO_MATCH_STRICT=1`.

@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import os
 from typing import Any, Literal
 
 from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_available
 from backend.generation.result_cards import act_to_result_card
+from backend.retrieval.locate import build_locate_response
+from backend.retrieval.query_router import QueryKind, classify
 
 router = APIRouter(prefix="/api", tags=["search"])
 
@@ -50,6 +54,8 @@ class SearchResponse(BaseModel):
     pmb_after_filter: int = 0
     local_hit_count: int = 0
     duration_ms: int | None = None
+    stages: list[dict[str, Any]] = Field(default_factory=list)
+    enriched_count: int = 0
 
 
 @router.get("/health")
@@ -62,8 +68,7 @@ def health() -> dict[str, Any]:
     }
 
 
-@router.post("/search", response_model=SearchResponse)
-def search(body: SearchRequest) -> SearchResponse:
+def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
     auto_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "0") == "1"
     if body.use_llm is None:
         force_llm = auto_llm
@@ -77,6 +82,7 @@ def search(body: SearchRequest) -> SearchResponse:
         municipality=body.municipality,
         edition=body.edition,
         year=body.year,
+        on_stage=on_stage,
     )
     acts = validated.get("acts", [])
     cards = [act_to_result_card(act) for act in acts[: body.limit]]
@@ -98,4 +104,77 @@ def search(body: SearchRequest) -> SearchResponse:
         pmb_after_filter=int(validated.get("pmb_after_filter") or 0),
         local_hit_count=int(validated.get("local_hit_count") or 0),
         duration_ms=validated.get("duration_ms"),
+        stages=list(validated.get("stages") or []),
+        enriched_count=int(validated.get("enriched_count") or 0),
+    )
+
+
+@router.post("/search", response_model=SearchResponse)
+def search(body: SearchRequest) -> SearchResponse:
+    return _run_search(body)
+
+
+@router.post("/query")
+def query_unified(body: SearchRequest) -> dict[str, Any]:
+    """Rota única: protocolo → locate; resto → search."""
+    plan = classify(body.query)
+    if plan.kind == QueryKind.PROTOCOL:
+        payload = build_locate_response(
+            body.query, limit=max(body.limit, 20), municipality=body.municipality
+        )
+        acts = payload.get("acts", [])
+        cards = [act_to_result_card(act) for act in acts[: body.limit]]
+        return {
+            **payload,
+            "result_cards": cards,
+            "hit_count": len(acts),
+            "query_kind": plan.kind.value,
+        }
+    return _run_search(body).model_dump()
+
+
+@router.post("/search/stream")
+def search_stream(body: SearchRequest) -> StreamingResponse:
+    """
+    SSE com progresso real: emite `stage` conforme o retrieve avança
+    (callback sincronizado via fila) e `result` ao final.
+    """
+    import queue
+    import threading
+
+    def event_gen():
+        q: queue.Queue[dict[str, Any] | None] = queue.Queue()
+
+        def on_stage(name: str, detail: dict[str, Any] | None) -> None:
+            q.put({"event": "stage", "stage": name, "detail": detail or {}})
+
+        holder: dict[str, Any] = {}
+
+        def worker() -> None:
+            try:
+                holder["result"] = _run_search(body, on_stage=on_stage)
+            except Exception as exc:  # noqa: BLE001
+                holder["error"] = str(exc)
+            finally:
+                q.put(None)
+
+        threading.Thread(target=worker, daemon=True).start()
+        while True:
+            item = q.get()
+            if item is None:
+                break
+            yield f"data: {json.dumps(item, ensure_ascii=False)}\n\n"
+        if holder.get("error"):
+            yield f"data: {json.dumps({'event': 'error', 'message': holder['error']}, ensure_ascii=False)}\n\n"
+            return
+        result: SearchResponse = holder["result"]
+        yield f"data: {json.dumps({'event': 'result', 'payload': result.model_dump()}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
     )

@@ -108,6 +108,29 @@ def classify_token(token: str) -> str:
     return "DISTINCTIVE"
 
 
+def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
+    """Recorte centrado nos tokens distintivos (ou início do texto)."""
+    compact = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(compact) <= limit:
+        return compact
+    lower = compact.lower()
+    anchors = distinctive_tokens(query) or query_tokens(query)
+    pos = -1
+    for token in anchors:
+        p = lower.find(token)
+        if p >= 0 and (pos < 0 or p < pos):
+            pos = p
+    if pos < 0:
+        return compact[: limit - 1].rstrip() + "…"
+    start = max(0, pos - limit // 4)
+    snippet = compact[start : start + limit].strip()
+    if start > 0:
+        snippet = "…" + snippet
+    if start + limit < len(compact):
+        snippet = snippet.rstrip() + "…"
+    return snippet
+
+
 def score_hit(query: str, text: str) -> float:
     """
     Score 0–1: prioriza tokens distintivos; genéricos pesam menos.
