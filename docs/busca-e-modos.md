@@ -12,9 +12,9 @@ Referência única para como a aplicação se comporta em **produção** e em **
 | Entrada do usuário | Rota HTTP | Fonte dos resultados |
 |-------------------|-----------|----------------------|
 | **5 ou mais dígitos** (protocolo/processo, ex. `37135`) | `GET/POST /api/locate` | **Portal PMB ao vivo** (mesmo POST do site) + metadado do espelho local |
-| **Texto / pergunta** (ex. `pregão`, `decreto 17.052`) | `POST /api/search` | **Espelho indexado** na Fly (SQLite + FTS5; híbrido vetorial se etapa 2 ligada) |
+| **Texto / pergunta** (ex. `pregão`, `renan costa dos santos`) | `POST /api/search` | **Espelho FTS** primeiro; se a frase não aparece no top local, consulta o **portal PMB** (`mode: search_pmb`) |
 
-A interface (`frontend/js/search.js`) envia protocolos para `/api/locate` automaticamente. Integrações externas devem fazer o mesmo para **paridade com o portal**.
+A interface (`frontend/js/search.js`) envia protocolos para `/api/locate` automaticamente (**não** deve forçar `apiUrl` para `/api/search` — isso quebrava `37135`). Integrações externas devem fazer o mesmo para **paridade com o portal**.
 
 ### Localizador (`/api/locate`)
 

@@ -83,6 +83,43 @@ def parse_pmb_result_html(html: str, *, term: str) -> list[dict[str, Any]]:
     return hits
 
 
+def pmb_hits_as_evidences(
+    hits: list[dict[str, Any]],
+    *,
+    limit: int = 50,
+    municipality: str = "Bauru",
+) -> list[dict[str, Any]]:
+    """Formato retrieval para merge em /api/search e resposta determinística."""
+    out: list[dict[str, Any]] = []
+    for hit in hits[:limit]:
+        url = hit.get("source_url") or ""
+        rank = hit.get("rank") or len(out) + 1
+        out.append(
+            {
+                "chunk_id": f"pmb|{rank}|{url}",
+                "document_id": None,
+                "municipality": municipality,
+                "edition": hit.get("edition"),
+                "edition_label": hit.get("edition_label"),
+                "publication_date": None,
+                "page_number": hit.get("page_number"),
+                "text": hit.get("excerpt") or hit.get("title") or "",
+                "source_url": url,
+                "extraction_method": "pmb_portal",
+                "act_type": "pmb_hit",
+                "act_number": None,
+                "department": None,
+                "metadata_confidence": "high",
+                "publication_type": "DO",
+                "page_count": None,
+                "score": 100.0,
+                "pdf_url": url,
+                "title": hit.get("title"),
+            }
+        )
+    return out
+
+
 def search_pmb_portal(
     term: str,
     *,

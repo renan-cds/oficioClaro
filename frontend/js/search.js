@@ -25,9 +25,10 @@
     const trimmed = String(query || "").trim();
     const useLocator =
       opts.locator === true || /^\d{5,}$/.test(trimmed);
-    const apiUrl =
-      opts.apiUrl ||
-      `${window.location.origin}${useLocator ? "/api/locate" : "/api/search"}`;
+    const origin =
+      opts.apiOrigin || opts.apiUrl?.replace(/\/api\/search\/?$/, "") ||
+      window.location.origin;
+    const apiUrl = `${origin}${useLocator ? "/api/locate" : "/api/search"}`;
 
     try {
       const response = await fetch(apiUrl, {

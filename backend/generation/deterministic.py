@@ -39,10 +39,19 @@ def _excerpt(text: str, limit: int = 420) -> str:
 def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
     edition = item.get("edition")
     edition_label = item.get("edition_label")
+    page = item.get("page_number")
+    base_url = item.get("source_url")
+    pdf_url = item.get("pdf_url")
+    if pdf_url:
+        source_link = pdf_url
+    elif base_url and page is not None:
+        source_link = f"{base_url}#page={page}"
+    else:
+        source_link = base_url
     return {
         "act_type": item.get("act_type"),
         "act_number": item.get("act_number"),
-        "title": None,
+        "title": item.get("title"),
         "act_date": None,
         "publication_date": item.get("publication_date"),
         "edition": edition,
@@ -51,8 +60,7 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         "page_count": item.get("page_count"),
         "excerpt": _excerpt(item.get("text", "")),
         "document_id": item.get("document_id"),
-        "source_url": item.get("pdf_url")
-        or f"{item.get('source_url')}#page={item.get('page_number')}",
+        "source_url": source_link,
         "chunk_ids": [item.get("chunk_id")],
         "revoked": None,
         "revocation_note": None,

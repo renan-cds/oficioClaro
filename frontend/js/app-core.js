@@ -125,7 +125,9 @@
         blocks.push(
           renderCard(
             {
-              title: [act.act_type, act.act_number].filter(Boolean).join(" "),
+              title:
+                act.title ||
+                [act.act_type, act.act_number].filter(Boolean).join(" "),
               category: act.act_type || "DOM",
               publication_date: act.publication_date,
               page_label: act.page_number ? `p. ${act.page_number}` : "",
@@ -169,8 +171,8 @@
   function init(options) {
     const opts = options || {};
     const layout = opts.layout || "desktop";
-    const apiBase =
-      opts.apiUrl || `${window.location.origin}/api/search`;
+    // Não fixar /api/search aqui — search.js roteia protocolo (5+ dígitos) para /api/locate.
+    const apiOrigin = opts.apiOrigin || window.location.origin;
     const form = document.getElementById(opts.formId || "search-form");
     const queryInput = document.getElementById(opts.queryId || "query");
     const submitBtn = document.getElementById(opts.submitId || "submit-btn");
@@ -308,6 +310,16 @@
       });
     }
 
+    if (
+      window.OficioClaroSearch?.preferStaticMode?.() &&
+      statusEl
+    ) {
+      setStatus(
+        "Modo demo (Pages): só o índice estático — sem paridade com o portal PMB. Use https://oficio-claro-bauru.fly.dev para buscas completas.",
+        "error"
+      );
+    }
+
     if (!form) return;
 
     form.addEventListener("submit", async (event) => {
@@ -336,7 +348,7 @@
 
       try {
         const payload = await window.OficioClaroSearch.searchActs(query, {
-          apiUrl: apiBase,
+          apiOrigin,
           fast: true,
           use_llm: false,
         });
@@ -351,8 +363,15 @@
         }
         if (onResultsScreen) onResultsScreen(payload);
         if (modePill) {
-          modePill.textContent =
-            payload.mode === "ollama" ? "com IA" : "busca rápida";
+          if (payload.mode === "locator_pmb" || payload.mode === "locator") {
+            modePill.textContent = "portal PMB";
+          } else if (payload.mode === "ollama") {
+            modePill.textContent = "com IA";
+          } else if (payload.mode === "search_pmb") {
+            modePill.textContent = "portal PMB";
+          } else {
+            modePill.textContent = "busca rápida";
+          }
         }
       } catch (error) {
         console.error(error);
