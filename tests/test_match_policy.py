@@ -81,6 +81,20 @@ def test_score_prefers_exoneracao_over_name_list():
     assert legal_token_in_text("exoneracao", "deixo de exonerar de oficio")
 
 
+def test_rejects_tokens_from_different_people_on_same_page():
+    """Renan Eric + da Costa + dos Santos ≠ Renan Costa dos Santos."""
+    q = "renan costa dos santos"
+    false_list = (
+        "Id. 240576 - WANDERSON DOS SANTOS CORREA; "
+        "Id. 242632 - VICTOR AILTON DA COSTA; "
+        "Id. 240600 - RENAN ERIC DA SILVA; "
+        "Id. 240659 - CELIA MARIA DA SILVA PINHEIRO"
+    )
+    real = "Nomeação de Renan Costa dos Santos para o cargo em comissão."
+    assert text_matches_policy(q, real, strict=True)
+    assert not text_matches_policy(q, false_list, strict=True)
+
+
 def test_token_classes():
     assert classify_token("exoneração") == "GENERIC_LEGAL"
     assert classify_token("corpassi") == "DISTINCTIVE"

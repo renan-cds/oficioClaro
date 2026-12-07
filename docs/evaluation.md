@@ -41,9 +41,32 @@ Fora do escopo dos casos-ouro lexical, mas validado em produção:
 - Termo `37135` → 18 hits alinhados ao portal via `/api/locate`.
 - Teste automatizado do parser: `tests/test_pmb_search.py`.
 
+## Certificação viva (anti-overfitting)
+
+Fixtures e um único gabarito não provam que a busca generaliza. A certificação
+viva bate na API de produção e exige:
+
+| Tipo | Exemplo | O que prova |
+| --- | --- | --- |
+| Gabarito positivo | Corpassi → `do_20260709_4151.pdf` | URL oficial no top-N |
+| Caso retido | Renan → `do_20260228_4099.pdf` | Não foi o alvo do último ajuste |
+| Paridade | `37135` ≥ 18 hits | Portal vivo |
+| Homônimo negativo | Frenhe ≠ Corpassi/4151 | Não troca pessoa |
+| Tokens espalhados | rejeita DO 4205 (Renan Eric ≠ Renan Costa) | Nome contíguo |
+| Escopo | ofício interno → `out_of_scope_internal` | Recusa semântica |
+
+```bash
+python scripts/certify_live_search.py https://oficio-claro-bauru.fly.dev
+# ou
+./scripts/pmb_golden_check.sh https://oficio-claro-bauru.fly.dev
+```
+
+Casos: `tests/live_certification_cases.json`.
+
 ## Como executar
 
 ```bash
 python scripts/run_pipeline.py
 pytest -q
+python scripts/certify_live_search.py
 ```

@@ -1,0 +1,63 @@
+[
+  {
+    "id": "LIVE1",
+    "role": "positive_gold",
+    "endpoint": "search",
+    "query": "exoneração ana beatriz corpassi",
+    "must_status": ["found", "ambiguous"],
+    "must_url_substr": ["do_20260709_4151.pdf"],
+    "must_excerpt_terms": ["corpassi"],
+    "must_excerpt_stems": ["exoner"],
+    "top_n": 3,
+    "notes": "Gabarito informado pelo usuário; URL oficial do ato."
+  },
+  {
+    "id": "LIVE2",
+    "role": "positive_held_out",
+    "endpoint": "search",
+    "query": "renan costa dos santos",
+    "must_status": ["found", "ambiguous"],
+    "must_url_substr": ["do_20260228_4099.pdf"],
+    "must_excerpt_terms": ["renan", "costa", "santos"],
+    "must_not_excerpt_terms": ["wanderson", "eric da silva"],
+    "top_n": 5,
+    "notes": "Caso retido (fixture PMB antiga). Não foi o alvo do último patch de Corpassi."
+  },
+  {
+    "id": "LIVE3",
+    "role": "protocol_parity",
+    "endpoint": "locate",
+    "query": "37135",
+    "min_pmb_hits": 18,
+    "notes": "Paridade numérica com o portal (não URL única)."
+  },
+  {
+    "id": "LIVE4",
+    "role": "negative_homonym",
+    "endpoint": "search",
+    "query": "exoneração ana beatriz frenhe",
+    "must_status": ["found", "ambiguous", "not_found"],
+    "must_not_url_substr": ["do_20260709_4151.pdf"],
+    "must_not_excerpt_terms": ["corpassi"],
+    "top_n": 5,
+    "notes": "Homônimo: não pode devolver o gabarito da Corpassi."
+  },
+  {
+    "id": "LIVE5",
+    "role": "negative_scattered_tokens",
+    "endpoint": "search",
+    "query": "renan costa dos santos",
+    "must_not_url_substr": ["do_20261126_4205.pdf"],
+    "top_n": 5,
+    "notes": "Controle negativo do falso positivo já observado (tokens de pessoas distintas)."
+  },
+  {
+    "id": "LIVE6",
+    "role": "negative_scope",
+    "endpoint": "search",
+    "query": "Encontre o ofício interno enviado por um servidor da unidade pelo WhatsApp.",
+    "must_status": ["not_found"],
+    "must_refusal": "out_of_scope_internal",
+    "notes": "Recusa semântica (F5); independente do portal."
+  }
+]

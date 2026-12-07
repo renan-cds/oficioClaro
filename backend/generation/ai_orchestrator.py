@@ -108,7 +108,24 @@ def generate_search_response(
     validated["stages"] = bag.get("stages") or []
     validated["enriched_count"] = bag.get("enriched_count") or 0
 
-    if bag.get("refusal_reason") == "pmb_no_distinctive_match":
+    # Recusas semânticas do determinístico sempre vencem (F5: ofício interno).
+    # Em CI o portal PMB costuma estar indisponível e senão virava pmb_unavailable.
+    semantic_refusal = base.get("refusal_reason")
+    if semantic_refusal in {
+        "out_of_scope_internal",
+        "wrong_municipality",
+        "vague_query",
+    }:
+        validated["mode"] = "deterministic"
+        validated["status"] = base.get("status") or "not_found"
+        validated["refusal_reason"] = semantic_refusal
+        validated["acts"] = []
+        validated["confidence"] = "none"
+        if base.get("answer"):
+            validated["answer"] = base["answer"]
+        if base.get("clarification_prompt") is not None:
+            validated["clarification_prompt"] = base.get("clarification_prompt")
+    elif bag.get("refusal_reason") == "pmb_no_distinctive_match":
         validated["mode"] = "search_pmb"
         validated["status"] = "not_found"
         validated["acts"] = []
@@ -120,41 +137,21 @@ def generate_search_response(
             "Confira a grafia do nome ou busque no site oficial do DOM."
         )
     elif pmb_mode and mode == "deterministic":
-        # Recusas semânticas do determinístico (ofício interno, outro município…)
-        # prevalecem sobre o pós-processamento PMB — senão F5 vira no_evidence.
-        semantic_refusal = validated.get("refusal_reason") or base.get(
-            "refusal_reason"
-        )
-        if semantic_refusal in {
-            "out_of_scope_internal",
-            "wrong_municipality",
-            "vague_query",
-        }:
-            validated["mode"] = mode
-            validated["status"] = base.get("status") or validated.get("status")
-            validated["refusal_reason"] = semantic_refusal
-            if base.get("answer"):
-                validated["answer"] = base["answer"]
-            if base.get("clarification_prompt") is not None:
-                validated["clarification_prompt"] = base.get(
-                    "clarification_prompt"
-                )
+        validated["mode"] = "search_pmb"
+        n = len(validated.get("acts") or [])
+        if n:
+            validated["answer"] = (
+                f"O portal oficial da PMB retornou {n} resultado"
+                f"{'s' if n != 1 else ''} "
+                f"para “{question.strip()}” (listagem do site). "
+                "Links abrem o PDF oficial da prefeitura."
+            )
+            validated["status"] = "ambiguous" if n > 1 else "found"
         else:
-            validated["mode"] = "search_pmb"
-            n = len(validated.get("acts") or [])
-            if n:
-                validated["answer"] = (
-                    f"O portal oficial da PMB retornou {n} resultado"
-                    f"{'s' if n != 1 else ''} "
-                    f"para “{question.strip()}” (listagem do site). "
-                    "Links abrem o PDF oficial da prefeitura."
-                )
-                validated["status"] = "ambiguous" if n > 1 else "found"
-            else:
-                validated["status"] = "not_found"
-                validated["refusal_reason"] = (
-                    bag.get("refusal_reason") or "no_evidence"
-                )
+            validated["status"] = "not_found"
+            validated["refusal_reason"] = (
+                bag.get("refusal_reason") or "no_evidence"
+            )
     elif bag.get("refusal_reason") == "pmb_unavailable" and not evidences:
         validated["refusal_reason"] = "pmb_unavailable"
         validated["mode"] = mode

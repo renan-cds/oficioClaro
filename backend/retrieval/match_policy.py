@@ -152,6 +152,11 @@ def score_hit(query: str, text: str) -> float:
     dist_hits = sum(1 for t in distinctive if token_in_text(t, blob))
     if distinctive:
         base = dist_hits / len(distinctive)
+        # Nome completo em ordem vale mais que tokens espalhados.
+        if len(distinctive) >= 2 and distinctive_ordered_near(query, text):
+            base = max(base, 1.0)
+        elif len(distinctive) >= 2:
+            base *= 0.35
         if not generic:
             return base
         near = nearest_legal_name_distance(query, text)
@@ -252,6 +257,67 @@ def has_legal_context(
     return dist is not None and dist <= window
 
 
+# Janela máxima entre tokens consecutivos de um nome (permite "dos"/"da" no meio).
+NAME_TOKEN_MAX_GAP = 32
+
+
+def distinctive_ordered_near(
+    query: str, text: str, *, max_gap: int = NAME_TOKEN_MAX_GAP
+) -> bool:
+    """
+    Tokens distintivos na ordem da query, com gaps curtos.
+    Bloqueia listagens onde 'Renan Eric', 'da Costa' e 'dos Santos' são pessoas
+    diferentes na mesma página.
+    """
+    tokens = distinctive_tokens(query)
+    if len(tokens) < 2:
+        return bool(tokens) and token_in_text(tokens[0], text)
+    blob = normalize(text)
+    if not blob:
+        return False
+    # Frase colada (pulando stopwords já removidos) OU sequência ordenada.
+    glued = " ".join(tokens)
+    if glued in blob:
+        return True
+    # Também aceita a query normalizada completa se tiver partículas.
+    full = normalize(query)
+    # Remove genéricos jurídicos da frase completa para achar o nome.
+    for g in query_generic_tokens(query):
+        full = re.sub(rf"(?<![a-z0-9]){re.escape(g)}(?![a-z0-9])", " ", full)
+    full = re.sub(r"\s+", " ", full).strip()
+    if len(full) >= 8 and full in blob:
+        return True
+
+    positions: list[list[int]] = []
+    for token in tokens:
+        found = [
+            m.start()
+            for m in re.finditer(
+                rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", blob
+            )
+        ]
+        if not found:
+            return False
+        positions.append(found)
+
+    def walk(idx: int, cursor: int) -> bool:
+        if idx >= len(positions):
+            return True
+        for pos in positions[idx]:
+            if pos < cursor:
+                continue
+            gap = pos - cursor if idx else 0
+            # gap medido a partir do fim aproximado do token anterior
+            if idx and gap > max_gap:
+                continue
+            token_len = len(tokens[idx])
+            if walk(idx + 1, pos + token_len):
+                return True
+        return False
+
+    return walk(0, 0)
+
+
 def text_matches_policy(query: str, text: str, *, strict: bool | None = None) -> bool:
     """True se o trecho satisfaz a política (todos DISTINCTIVE no mesmo texto)."""
     use_strict = match_strict() if strict is None else strict
@@ -260,16 +326,16 @@ def text_matches_policy(query: str, text: str, *, strict: bool | None = None) ->
     if not blob:
         return False
     if len(distinctive) >= 2:
-        # Exige TODOS os distintivos no mesmo trecho (evita PDF só com sobrenome
-        # coincidente em listagens enormes).
+        # Em modo estrito: mesma pessoa (ordem + proximidade), não tokens soltos.
+        if use_strict:
+            return distinctive_ordered_near(query, text)
         if all(token_in_text(t, blob) for t in distinctive):
             return True
-        if not use_strict:
-            # Relaxado: sobrenome + ao menos um prenome.
-            anchor = max(distinctive, key=len)
-            others = [t for t in distinctive if t != anchor]
-            if len(anchor) >= 5 and token_in_text(anchor, blob):
-                return any(token_in_text(t, blob) for t in others)
+        # Relaxado: sobrenome + ao menos um prenome.
+        anchor = max(distinctive, key=len)
+        others = [t for t in distinctive if t != anchor]
+        if len(anchor) >= 5 and token_in_text(anchor, blob):
+            return any(token_in_text(t, blob) for t in others)
         return False
     tokens = query_tokens(query)
     if len(tokens) >= 2:
