@@ -32,6 +32,8 @@ class LocateResponse(BaseModel):
     hit_count: int = 0
     pmb_hit_count: int = 0
     local_hit_count: int = 0
+    sources_used: list[str] = Field(default_factory=list)
+    match_policy: str | None = None
 
 
 @router.get("/locate", response_model=LocateResponse)
@@ -70,4 +72,6 @@ def _locate(
         hit_count=len(acts),
         pmb_hit_count=int(payload.get("pmb_hit_count") or 0),
         local_hit_count=int(payload.get("local_hit_count") or 0),
+        sources_used=list(payload.get("sources_used") or []),
+        match_policy=payload.get("match_policy"),
     )
