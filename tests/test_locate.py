@@ -81,6 +81,7 @@ def test_locate_response_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(db_mod, "db_path", fake)
     monkeypatch.setattr(scope_mod, "db_path", fake)
     monkeypatch.setattr(locate_mod, "db_path", fake)
+    monkeypatch.setenv("OFICIO_PMB_SEARCH", "0")
     resp = build_locate_response("37135")
     assert resp["mode"] == "locator"
     assert resp["status"] in ("found", "ambiguous")

@@ -30,6 +30,8 @@ class LocateResponse(BaseModel):
     mode: str = "locator"
     result_cards: list[dict[str, Any]] = Field(default_factory=list)
     hit_count: int = 0
+    pmb_hit_count: int = 0
+    local_hit_count: int = 0
 
 
 @router.get("/locate", response_model=LocateResponse)
@@ -63,7 +65,9 @@ def _locate(
         refusal_reason=payload.get("refusal_reason"),
         scope_note=payload.get("scope_note"),
         clarification_prompt=payload.get("clarification_prompt"),
-        mode="locator",
+        mode=payload.get("mode", "locator"),
         result_cards=cards,
         hit_count=len(acts),
+        pmb_hit_count=int(payload.get("pmb_hit_count") or 0),
+        local_hit_count=int(payload.get("local_hit_count") or 0),
     )

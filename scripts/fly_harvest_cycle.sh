@@ -50,11 +50,11 @@ PY
 DISCOVER_REPORT="{}"
 if [[ "$DISCOVER" -eq 1 ]]; then
   DISCOVER_REPORT="$(python3 scripts/harvest_dom.py --discover \
-    --from-year "$FROM_YEAR" --to-year "$TO_YEAR" --https-first)"
+    --from-year "$FROM_YEAR" --to-year "$TO_YEAR" --https-first 2>/dev/null | tail -1)"
   echo "$DISCOVER_REPORT"
 fi
 
-DOWNLOAD_REPORT="$(python3 scripts/harvest_dom.py --download --max "$MAX" --delay "$DELAY")"
+DOWNLOAD_REPORT="$(python3 scripts/harvest_dom.py --download --max "$MAX" --delay "$DELAY" 2>/dev/null | tail -1)"
 echo "$DOWNLOAD_REPORT"
 
 python3 scripts/harvest_dom.py --write-merged-sources

@@ -2,15 +2,16 @@
 
 ## Situação atual (produção Fly)
 
-O Ofício Claro **espelha e indexa apenas um subconjunto** do [Diário Oficial da PMB](https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx). A busca local **não consulta o portal ao vivo**.
+O Ofício Claro **espelha e indexa um subconjunto** do [Diário Oficial da PMB](https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx). O **localizador** (`GET /api/locate`, protocolos com 5+ dígitos no front) consulta o **portal oficial ao vivo** quando a rede alcança a PMB (`OFICIO_PMB_SEARCH=1`, padrão na Fly `gru`) — **R$ 0**, mesma listagem que “Pesquisar” no site. O RAG/FTS continua só no espelho local.
 
 | Métrica | Valor típico |
 |--------|----------------|
-| PDFs indexados | ~240 edições |
+| PDFs no volume `/data` | ~400 edições (espelho parcial) |
+| Tabela `identifiers` | atualizar com `IDENTIFIERS_ONLY=1` após deploy |
 | Anos com lacuna | 2022 (zero), 2023 (quase todo), 2025 (zero) |
 | 2026 | só fixtures de teste, não o calendário oficial inteiro |
 
-**Exemplo:** o termo `37135` (processo/protocolo, **não** número de edição) aparece **18 vezes** no portal da PMB, mas só nas edições já baixadas no volume `/data` — por isso o espelho local pode listar **1** ou poucas ocorrências.
+**Exemplo:** `37135` (protocolo, não edição) → **18** resultados no portal; `/api/locate?q=37135` na produção Fly deve retornar `pmb_hit_count: 18` com links PDF oficiais. O espelho local (`local_hit_count`) pode ser menor até o harvest fechar lacunas.
 
 ### Número de edição vs protocolo
 
