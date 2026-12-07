@@ -168,15 +168,16 @@ def text_matches_policy(query: str, text: str, *, strict: bool | None = None) ->
     if not blob:
         return False
     if len(distinctive) >= 2:
+        # Exige TODOS os distintivos no mesmo trecho (evita PDF só com sobrenome
+        # coincidente em listagens enormes).
         if all(token_in_text(t, blob) for t in distinctive):
             return True
         if not use_strict:
+            # Relaxado: sobrenome + ao menos um prenome.
             anchor = max(distinctive, key=len)
-            return len(anchor) >= 5 and token_in_text(anchor, blob)
-        # Modo estrito: ainda aceita âncora longa (sobrenome) se todos falharem.
-        anchor = max(distinctive, key=len)
-        if len(anchor) >= 5 and token_in_text(anchor, blob):
-            return True
+            others = [t for t in distinctive if t != anchor]
+            if len(anchor) >= 5 and token_in_text(anchor, blob):
+                return any(token_in_text(t, blob) for t in others)
         return False
     tokens = query_tokens(query)
     if len(tokens) >= 2:

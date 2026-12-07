@@ -187,13 +187,10 @@ def retrieve(
                                 stage("pmb_anchor", {"anchor": anchor})
                                 alt = search_pmb_portal(anchor)
                                 if alt.get("status") == "ok" and alt.get("hits"):
+                                    # Só enrich (PDF/JSON) — não reabrir HTML frouxo.
                                     ranked = enrich_pmb_hits(
                                         question.strip(), alt["hits"]
                                     )
-                                    if not ranked:
-                                        ranked = rank_pmb_hits(
-                                            question.strip(), alt["hits"]
-                                        )
                                     pmb_raw = max(pmb_raw, len(alt["hits"]))
                     enriched_count = sum(
                         1 for h in ranked if h.get("enriched")
