@@ -55,6 +55,16 @@ cd /app && OFICIO_DATA_DIR=/data ./scripts/harvest_prod.sh http://127.0.0.1:8080
 ./scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev
 ```
 
+Localizador PMB (paridade):
+
+```bash
+curl -sS 'https://oficio-claro-bauru.fly.dev/api/locate?q=37135' \
+  | jq '{mode,pmb_hit_count,hit_count}'
+# esperado: mode "locator_pmb", pmb_hit_count 18
+```
+
+Ver [docs/busca-e-modos.md](../../docs/busca-e-modos.md).
+
 ## Oracle
 
 Só fallback manual: [`deploy/oracle/README.md`](../oracle/README.md).

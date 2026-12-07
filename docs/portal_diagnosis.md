@@ -1,5 +1,7 @@
 # Diagnóstico — arquivos no portal PMB
 
+A **busca por palavra** do formulário oficial (ex. protocolo `37135`) é replicada em **`/api/locate`** — ver [busca-e-modos.md](busca-e-modos.md) e `backend/ingestion/pmb_search.py`.
+
 Gerado em: 2026-12-03T22:19:07.922578+00:00
 
 ## Escopos delimitáveis

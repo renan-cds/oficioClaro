@@ -1,6 +1,10 @@
 # Deploy em VPS (Brasil) — passo a passo
 
-Complementa [hospedagem.md](hospedagem.md). Arquivos em `deploy/`.
+Complementa [hospedagem.md](hospedagem.md). **Produção atual:** Fly `gru` (preferida). Esta VPS é alternativa manual.
+
+Defina `OFICIO_PMB_SEARCH=1` se a rede alcançar a PMB (localizador). Ver [busca-e-modos.md](busca-e-modos.md).
+
+Arquivos em `deploy/`.
 
 ## Pré-requisitos
 

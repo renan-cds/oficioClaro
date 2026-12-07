@@ -16,7 +16,7 @@ O Ofício Claro **espelha e indexa um subconjunto** do [Diário Oficial da PMB](
 ### Número de edição vs protocolo
 
 - **Edição DOM:** sequencial ~2800–4200+ (ex.: `edição 3745`, ou só `3745` com até 4 dígitos).
-- **Protocolo/processo:** 5+ dígitos (ex.: `37135`) — busca por **texto** em todas as edições espelhadas; o portal oficial continua sendo a referência completa.
+- **Protocolo/processo:** 5+ dígitos (ex.: `37135`) — use **`/api/locate`** (paridade PMB ao vivo). O espelho local alimenta `local_hit_count` e o FTS em `/api/search`; não substitui a listagem oficial para protocolos.
 
 ---
 

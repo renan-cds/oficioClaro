@@ -4,6 +4,8 @@
 
 Plano completo de cobertura, lacunas por ano e rotina Fly: **[corpus_e_harvest.md](corpus_e_harvest.md)**.
 
+O **harvest não substitui** o localizador PMB: protocolos já têm paridade via `/api/locate`. O harvest expande o que `/api/search` consegue responder em linguagem natural.
+
 - **Domínio:** `www2.bauru.sp.gov.br` (listagens em `/juridico/diariooficial.aspx`).
 - **PDFs:** `arquivos/sist_diariooficial/{ano}/{mes}/do_{AAAAMMDD}_{edicao}.pdf` e `do_*_especial_*.pdf`.
 - **Custo:** R$ 0 — respeite pausas (`--delay`); não paralelizar agressivamente.
@@ -45,9 +47,15 @@ Casos-ouro continuam em `data/sources.json`; o merge não remove goldens.
 
 Antes de ampliar além do DO, rode `python scripts/portal_diagnosis.py` e leia [portal_diagnosis.md](portal_diagnosis.md) e `data/catalog/portal_seeds.json` (ex.: `tudo_do`, `tudo_juridico_portal`).
 
-## Limitação desta cloud
+## Onde rodar
 
-`curl`/VM podem sofrer **timeout SSL** no portal; o harvest precisa rodar **no seu PC** ou em ambiente com acesso estável. A descoberta via listagem mensal já está implementada — basta executar lá.
+| Ambiente | Harvest | Locate PMB |
+|----------|---------|------------|
+| **Fly `gru`** | Preferido | Sim (API em produção) |
+| **PC (rede BR)** | Sim | Sim |
+| **Cloud Agent Cursor** | Geralmente timeout | Não — use Fly |
+
+A descoberta via listagem mensal já está implementada; execute onde a PMB responde.
 
 ## Tamanho esperado
 

@@ -4,7 +4,8 @@ O mock em `docs/design/mobile-mock.jpg` é a referência visual. O código atual
 
 ## Problemas já identificados
 
-- Modo GitHub Pages: sem API → PDF e busca limitadas (esperado).
+- Modo GitHub Pages: sem API → sem `/api/locate` (sem paridade PMB); busca só no JSON estático.
+- Protocolo na app Fly: `search.js` roteia `\d{5,}` para `/api/locate` — cards com PDF oficial PMB.
 - Pixel-perfect vs. mock 3D ainda pendente (hero/ilustração).
 
 ## Fase 1 — Consistência visual (1 PR)

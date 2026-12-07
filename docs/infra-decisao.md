@@ -39,4 +39,8 @@ Volume **5 GB** no Free: MVP e PDFs prioritários; corpus completo 2017+ pode pr
 
 ## Sucesso
 
-`scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev` verde após deploy + harvest.
+- `scripts/smoke_api.sh https://oficio-claro-bauru.fly.dev` verde após deploy.
+- `/api/locate?q=37135` com `pmb_hit_count: 18` (portal acessível na `gru`).
+- `scope_note` em `/api/search` reflete o harvest no volume.
+
+Ver [busca-e-modos.md](busca-e-modos.md).

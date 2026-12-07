@@ -82,3 +82,10 @@ Registro das decisões da etapa 1. Alternativas consideradas e motivo.
 
 - **Decisão:** vetores e híbrido só após `quality_report.acceptance == true` (ou `OFICIO_CLARO_STAGE2=1`).
 - **Motivo:** validar lexical e citações antes de custo de memória.
+
+## ADR-015 — Paridade PMB no localizador (R$ 0)
+
+- **Decisão:** `GET/POST /api/locate` replica o POST do formulário oficial (`pmb_search.py`); UI envia protocolos (5+ dígitos) para essa rota; `OFICIO_PMB_SEARCH=1` por padrão na Fly.
+- **Alternativas:** depender só do espelho harvestado; API paga de busca; proxy pago.
+- **Motivo:** paridade imediata com o portal (ex. 18 ocorrências de `37135`) sem custo; harvest continua ampliando o RAG em `/api/search`.
+- **Detalhes:** [busca-e-modos.md](busca-e-modos.md).
