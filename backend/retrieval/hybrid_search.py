@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+
 def _stage2_available() -> bool:
     try:
         from backend.indexing.embeddings import hybrid_search_enabled
@@ -12,6 +13,7 @@ def _stage2_available() -> bool:
         return hybrid_search_enabled()
     except Exception:  # noqa: BLE001
         return False
+
 from backend.retrieval.lexical_search import search_lexical
 from backend.retrieval.ranking import filter_by_score_gap
 
@@ -21,13 +23,15 @@ def search_hybrid(
     *,
     limit: int = 10,
     fast_search: bool | None = None,
+    relax_score_gap: bool = False,
     **filters: Any,
 ) -> list[dict[str, Any]]:
     """
     Busca lexical com corte por folga de score.
     Quando a etapa 2 estiver habilitada, combina com vetores (RRF).
     """
-    lexical = filter_by_score_gap(search_lexical(question, limit=limit, **filters))
+    lexical_hits = search_lexical(question, limit=limit, **filters)
+    lexical = lexical_hits if relax_score_gap else filter_by_score_gap(lexical_hits)
     if fast_search is None:
         fast_search = os.getenv("OFICIO_CLARO_FAST_SEARCH", "0") == "1"
     if fast_search:
