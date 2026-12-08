@@ -234,6 +234,12 @@ Arquivos típicos: `backend/retrieval/retrieve.py`, `backend/api/routes/search.p
 
 ---
 
+## F5 — status do run autônomo (2026-12-08)
+
+**SKIP:** embeddings não implementados — corpus Fly RAW≈428 / EXT≈415; gate de pergunta vaga não revalidado ao vivo neste run; script `build_embeddings_batch.py` permanece fora da imagem 2 GB conforme ADR.
+
+---
+
 ## O que não entra neste plano
 
 - Ligar Ollama na Fly free.
