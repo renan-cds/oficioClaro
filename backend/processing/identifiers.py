@@ -14,6 +14,10 @@ ACT_NUMBER_RE = re.compile(
 DIGIT_CLUSTER_RE = re.compile(
     r"(?<![A-Za-zÀ-ÿ])(\d[\d.\s\-/]{3,}\d)(?![A-Za-zÀ-ÿ])",
 )
+MATRICULA_RE = re.compile(
+    r"\b(?:matr[íi]cula|matr\.?)\s*[:nºo°\.]*\s*(\d{4,})\b",
+    re.IGNORECASE,
+)
 
 
 def digits_only(value: str) -> str:
@@ -76,6 +80,12 @@ def extract_from_text(text: str) -> list[tuple[str, str, str]]:
             add("protocol", raw, norm.lstrip("0") or norm)
         elif len(norm) >= 4 and "." in stem:
             add("protocol", raw, norm.lstrip("0") or norm)
+
+    for match in MATRICULA_RE.finditer(text):
+        raw = match.group(0).strip()
+        norm = digits_only(match.group(1))
+        if len(norm) >= 4:
+            add("matricula", raw, norm.lstrip("0") or norm)
 
     return out
 

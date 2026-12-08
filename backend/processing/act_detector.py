@@ -5,6 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.indexing.name_index import _indexable_tokens
+from backend.processing.act_kind import classify_act_kind
+
 YEAR_IN_TEXT = re.compile(r"(?:DE\s+)?\d{1,2}\s+DE\s+\w+\s+DE\s+(?:2\.)?(\d{4})", re.IGNORECASE)
 
 
@@ -75,12 +78,34 @@ def detect_acts(text: str) -> list[dict[str, Any]]:
     return found
 
 
+def _fts_index_suffix(text: str) -> str:
+    """I4: tokens distintivos + act_kind no texto indexado (FTS)."""
+    kind = classify_act_kind(text)
+    tokens = sorted(_indexable_tokens(text))[:14]
+    parts: list[str] = []
+    if kind != "outro":
+        parts.append(kind)
+    parts.extend(tokens)
+    if not parts:
+        return ""
+    return "\n" + " ".join(parts)
+
+
 def enrich_chunk_metadata(chunk: dict[str, Any]) -> dict[str, Any]:
     """Preenche act_type/act_number apenas se detectados no próprio texto."""
-    detections = detect_acts(chunk["text"])
+    base_text = chunk["text"]
+    index_suffix = _fts_index_suffix(base_text)
+    detected_text = base_text + index_suffix
+    kind = classify_act_kind(base_text)
+    detections = detect_acts(base_text)
+    out = {
+        **chunk,
+        "text": detected_text,
+        "department": kind if kind != "outro" else chunk.get("department"),
+    }
     if not detections:
         return {
-            **chunk,
+            **out,
             "act_type": chunk.get("act_type"),
             "act_number": chunk.get("act_number"),
             "metadata_confidence": chunk.get("metadata_confidence"),
@@ -88,9 +113,9 @@ def enrich_chunk_metadata(chunk: dict[str, Any]) -> dict[str, Any]:
 
     primary = detections[0]
     pub = chunk.get("publication_date")
-    number = _with_year(primary["act_number"], chunk["text"], pub)
+    number = _with_year(primary["act_number"], base_text, pub)
     return {
-        **chunk,
+        **out,
         "act_type": primary["act_type"],
         "act_number": number,
         "metadata_confidence": primary["metadata_confidence"],
