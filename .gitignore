@@ -77,3 +77,4 @@ node_modules/
 dist/
 frontend/data/**
 !frontend/data/.gitkeep
+docs/proximity_last_run.json
