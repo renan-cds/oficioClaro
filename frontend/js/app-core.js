@@ -520,10 +520,7 @@
       if (onProcessScreen) onProcessScreen();
 
       const slowStatusTimer = setTimeout(() => {
-        setStatus(
-          "Ainda processando — consulta ao portal da PMB pode levar até 20 segundos.",
-          "info"
-        );
+        setStatus("Ainda processando.", "info");
       }, 3500);
 
       try {
