@@ -158,20 +158,11 @@ def generate_search_response(
         if used_local_mirror and n:
             validated["mode"] = "search_pmb"
             validated["status"] = "ambiguous" if n > 1 else "found"
-            validated["answer"] = (
-                f"{'Encontrei' if n == 1 else f'Encontrei {n}'} "
-                f"{'publicação' if n == 1 else 'publicações'} com “{question.strip()}” "
-                f"no espelho local do DOM (PDFs oficiais). "
-                "Abra cada link para conferir o trecho completo."
-            )
+            validated["answer"] = ""
         elif n:
             validated["mode"] = "search_pmb"
-            validated["answer"] = (
-                f"O portal oficial da PMB retornou {n} resultado"
-                f"{'s' if n != 1 else ''} "
-                f"para “{question.strip()}” (listagem do site). "
-                "Links abrem o PDF oficial da prefeitura."
-            )
+            # Contagem fica no frontend; evitar texto “portal/listagem”.
+            validated["answer"] = ""
             validated["status"] = "ambiguous" if n > 1 else "found"
         else:
             validated["mode"] = "search_pmb"

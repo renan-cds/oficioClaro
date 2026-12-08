@@ -15,7 +15,8 @@ def test_act_to_result_card_shapes_mobile_fields() -> None:
             "document_id": "dom_20230914_3745",
         }
     )
-    assert card["title"] == "Decreto Municipal 17.052/2023"
+    assert card["title"] == "Decreto Municipal nº 17.052/2023"
+    assert card["source_badge"] == "Espelho"
     assert card["category"] == "Decreto Municipal"
     assert card["page_label"] == "p. 2–4"
     assert card["snippet"]

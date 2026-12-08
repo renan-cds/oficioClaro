@@ -302,16 +302,9 @@ def build_locate_response(
             }
         n = len(acts)
         plural = n != 1
-        answer = (
-            f"O portal oficial da PMB retornou {n} resultado{'s' if plural else ''} "
-            f"para número de processo/protocolo {term.strip()} (mesma listagem do site). "
-        )
-        if local_n:
-            answer += f"Espelho local: {local_n} página(s). "
-        answer += "Links apontam para o PDF oficial da prefeitura."
         return {
             "status": "ambiguous" if plural else "found",
-            "answer": answer,
+            "answer": "",
             "acts": acts,
             "confidence": "high",
             "refusal_reason": None,
@@ -371,27 +364,9 @@ def build_locate_response(
         if proto
         else f"termo “{term.strip()}”"
     )
-    if pmb_n:
-        answer = (
-            f"O portal oficial da PMB retornou {pmb_n} resultado{'s' if pmb_n != 1 else ''} "
-            f"para {label} (mesma listagem do site). "
-        )
-        if local_n:
-            answer += (
-                f"No espelho local há {local_n} página{'s' if local_n != 1 else ''} "
-                f"indexada{'s' if local_n != 1 else ''}. "
-            )
-        answer += "Links apontam para o PDF oficial da prefeitura."
-    else:
-        answer = (
-            f"{'Foram' if plural else 'Foi'} localizada{'s' if plural else ''} "
-            f"{n} página{'s' if plural else ''} com {label} apenas no espelho local. "
-            f"{partial_corpus_hint()}"
-        )
-
     return {
         "status": "ambiguous" if plural else "found",
-        "answer": answer,
+        "answer": "",
         "acts": acts,
         "confidence": "high" if pmb_n else ("medium" if not proto else "low"),
         "refusal_reason": None,
