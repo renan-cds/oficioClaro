@@ -10,9 +10,12 @@ from typing import Any
 
 from backend.paths import EXTRACTED_DIR
 from backend.retrieval.match_policy import (
+    COMMON_NAME_TOKENS,
     distinctive_tokens,
     excerpt_from_text,
     has_legal_context,
+    legal_stem,
+    query_generic_tokens,
     score_hit,
     text_matches_policy,
 )
@@ -27,6 +30,14 @@ def mirror_scan_enabled() -> bool:
         "false",
         "no",
     )
+
+
+def _pick_needle(tokens: list[str]) -> bytes:
+    """Pré-filtro em bytes: prenome/token incomum, não 'santos'/'costa'."""
+    for token in tokens:
+        if len(token) >= 4 and token not in COMMON_NAME_TOKENS:
+            return token.encode("utf-8")
+    return tokens[0].encode("utf-8")
 
 
 def scan_extracted_for_query(
@@ -47,13 +58,22 @@ def scan_extracted_for_query(
     tokens = distinctive_tokens(query)
     if not tokens:
         return []
+    generics = query_generic_tokens(query)
+    # Com ato jurídico (exoneração…), 1–3 hits bastam; evita varrer 200+ JSONs.
     want = max(1, min(50, limit))
-    # Pré-filtro: token menos comum / mais curto entre os raros — preferir o 1º (prenome).
-    needle = tokens[0].encode("utf-8")
+    if generics:
+        want = min(want, 3)
+    needle = _pick_needle(tokens)
+    legal_needles = [
+        legal_stem(g).encode("utf-8")
+        for g in generics
+        if len(legal_stem(g)) >= 5
+    ]
     hits: list[dict[str, Any]] = []
     paths = sorted(EXTRACTED_DIR.glob("dom_*.json"), reverse=True)
     scanned = 0
     needle_hits = 0
+    parse_cap = min(max_docs, 80 if generics else max_docs)
     for path in paths:
         if scanned >= max(max_docs * 4, 2000):
             break
@@ -62,10 +82,13 @@ def scan_extracted_for_query(
         except OSError:
             continue
         scanned += 1
-        if needle not in raw.lower() and needle not in raw:
+        raw_l = raw.lower()
+        if needle not in raw_l and needle not in raw:
+            continue
+        if legal_needles and not any(stem in raw_l for stem in legal_needles):
             continue
         needle_hits += 1
-        if needle_hits > max_docs:
+        if needle_hits > parse_cap:
             break
         try:
             data = json.loads(raw.decode("utf-8"))
