@@ -49,10 +49,9 @@ Prioridade alinhada a R$ 0, paridade PMB e casos reais (protocolo, nome, ato+nom
 
 ## Ordem sugerida (próximos passos)
 
-1. **I1** fechar FTS = extracted (ops contínua na Fly).  
-2. **I2** harvest anos faltantes.  
-3. **I3 + B3 + B4** latência e stems jurídicos.  
-4. **B7** filtros na UI.  
-5. **I8/B10** embeddings se ainda faltar pergunta vaga.
+**Plano de execução completo (fases F0–F5, PRs, critérios):**  
+→ [plano-execucao-busca-index.md](plano-execucao-busca-index.md)
 
-Critérios de pronto: ver casos de ouro em [evaluation.md](evaluation.md) + certificação live (`37135`, Renan ≥6, exo→4099, Corpassi→4151).
+Resumo: F1 corpus+FTS → F2 paralelo B5 → F3 identifiers/act_kind → F4 timeline → F5 embeddings (opcional).
+
+Critérios de pronto: ver casos de ouro em [evaluation.md](evaluation.md) + certificação live (`37135`, Renan, exo→4099, Corpassi→4151) e [proximidade-pmb.md](proximidade-pmb.md).
