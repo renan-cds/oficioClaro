@@ -60,12 +60,12 @@
               name="query"
               class="query-field"
               rows="4"
-              maxlength="500"
+              maxlength="200"
               placeholder="Ex.: decreto que nomeia os membros do Conselho Municipal de Saúde"
               required
             ></textarea>
             <div class="field-meta">
-              <span class="char-hint"><span id="char-count">0</span>/500</span>
+              <span class="char-hint"><span id="char-count">0</span>/200</span>
             </div>
             <div class="year-filter" role="group" aria-label="Filtrar por ano">
               <label class="year-filter-label" for="year-filter">Ano</label>
@@ -118,37 +118,23 @@
           </div>
         </header>
 
-        <section id="screen-home" class="mobile-screen">
-          <div class="hero-mobile">
-            <div class="doc-stack small">
-              <span class="doc-sheet"></span>
-              <span class="doc-sheet accent"></span>
-            </div>
-            <h1>Encontre documentos de forma inteligente</h1>
-            <p>
-              Consulte portarias, decretos, atas e demais atos do Diário Oficial
-              de Bauru, com link para o documento oficial.
-            </p>
-            <button type="button" class="btn-primary full" data-go-search>
-              Buscar documentos
-            </button>
-          </div>
+        <section id="screen-home" class="mobile-screen" hidden aria-hidden="true">
+          <!-- Mantida só por compatibilidade; o fluxo mobile abre em #screen-ask -->
         </section>
 
-        <section id="screen-ask" class="mobile-screen" hidden>
-          <button type="button" class="text-back" data-back="home">← Início</button>
-          <h2 class="screen-title">Pergunta</h2>
-          <p class="screen-sub">Até 500 caracteres</p>
+        <section id="screen-ask" class="mobile-screen">
+          <h2 class="screen-title">Buscar documentos</h2>
+          <p class="screen-sub">Até 200 caracteres</p>
           <form id="search-form-mobile" class="search-form" autocomplete="off">
             <textarea
               id="query-mobile"
               class="query-field"
-              rows="5"
-              maxlength="500"
+              rows="4"
+              maxlength="200"
               placeholder="Qual decreto ou portaria você precisa?"
               required
             ></textarea>
-            <p class="char-hint"><span id="char-count-mobile">0</span>/500</p>
+            <p class="char-hint"><span id="char-count-mobile">0</span>/200</p>
             <div class="year-filter" role="group" aria-label="Filtrar por ano">
               <label class="year-filter-label" for="year-filter-mobile">Ano</label>
               <select id="year-filter-mobile" name="year" class="year-select">
@@ -191,7 +177,7 @@
           <h2 id="detail-title" class="screen-title">Documento</h2>
           <div class="segmented" role="tablist">
             <button type="button" class="is-active" data-detail-tab="documento">Documento</button>
-            <button type="button" data-detail-tab="resumo">Resumo com IA</button>
+            <button type="button" data-detail-tab="resumo">Trecho</button>
           </div>
           <div id="detail-pane-documento" class="detail-pane">
             <p id="detail-pdf-status" class="pdf-status" hidden aria-live="polite"></p>
@@ -202,7 +188,8 @@
             <p id="detail-pdf-hint" class="hint" hidden></p>
           </div>
           <div id="detail-pane-resumo" class="detail-pane hidden">
-            <p id="detail-summary" class="doc-preview muted"></p>
+            <p class="excerpt-label">Trecho encontrado</p>
+            <blockquote id="detail-summary" class="doc-excerpt"></blockquote>
           </div>
           <button type="button" id="detail-download" class="btn-secondary full">
             Salvar PDF
