@@ -137,9 +137,23 @@ def generate_search_response(
             "Confira a grafia do nome ou busque no site oficial do DOM."
         )
     elif pmb_mode and mode == "deterministic":
-        validated["mode"] = "search_pmb"
+        # Espelho local / extracted: manter texto determinístico (não fingir
+        # que a listagem curta do portal devolveu os atos).
+        used_local_mirror = "local_extracted" in bag.get("sources_used", []) or (
+            "local_enrich" in bag.get("sources_used", [])
+        )
         n = len(validated.get("acts") or [])
-        if n:
+        if used_local_mirror and n:
+            validated["mode"] = "search_pmb"
+            validated["status"] = "ambiguous" if n > 1 else "found"
+            validated["answer"] = (
+                f"{'Encontrei' if n == 1 else f'Encontrei {n}'} "
+                f"{'publicação' if n == 1 else 'publicações'} com “{question.strip()}” "
+                f"no espelho local do DOM (PDFs oficiais). "
+                "Abra cada link para conferir o trecho completo."
+            )
+        elif n:
+            validated["mode"] = "search_pmb"
             validated["answer"] = (
                 f"O portal oficial da PMB retornou {n} resultado"
                 f"{'s' if n != 1 else ''} "
@@ -148,6 +162,7 @@ def generate_search_response(
             )
             validated["status"] = "ambiguous" if n > 1 else "found"
         else:
+            validated["mode"] = "search_pmb"
             validated["status"] = "not_found"
             validated["refusal_reason"] = (
                 bag.get("refusal_reason") or "no_evidence"
@@ -168,6 +183,6 @@ def generate_search_response(
             "score": item.get("score"),
             "provenance": item.get("provenance"),
         }
-        for item in evidences[:5]
+        for item in evidences[:20]
     ]
     return validated

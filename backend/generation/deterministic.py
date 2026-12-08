@@ -194,7 +194,9 @@ def build_deterministic_response(
         }
 
     groups = group_top_evidences(evidences)
-    acts = [_act_from_evidence(item) for item, _score in groups[:5]]
+    # Até 20 citações distintas — nomes aparecem em vários DOs; o antigo teto
+    # de 5 descartava hits reais com score FTS menor que o espelho.
+    acts = [_act_from_evidence(item) for item, _score in groups[:20]]
 
     if is_protocol_number_query(question):
         term = question.strip()

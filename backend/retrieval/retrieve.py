@@ -16,6 +16,7 @@ from backend.retrieval.match_policy import (
     distinctive_tokens,
     normalize,
     pick_portal_anchors,
+    score_hit,
     text_matches_policy,
 )
 from backend.retrieval.pmb_augment import pmb_search_enabled, rank_pmb_hits
@@ -57,13 +58,16 @@ def _tag_provenance(items: list[dict[str, Any]], source: str) -> list[dict[str, 
 def _local_strict_hits(
     question: str, evidences: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
-    return [
-        item
-        for item in evidences
-        if text_matches_policy(
-            question, item.get("text") or "", strict=True
-        )
-    ]
+    out: list[dict[str, Any]] = []
+    for item in evidences:
+        text = item.get("text") or ""
+        if not text_matches_policy(question, text, strict=True):
+            continue
+        row = dict(item)
+        # Alinha score ao match_policy para não perder para o espelho (score 100).
+        row["score"] = max(float(row.get("score") or 0.0), score_hit(question, text))
+        out.append(row)
+    return out
 
 
 def _doc_key(item: dict[str, Any]) -> str:
