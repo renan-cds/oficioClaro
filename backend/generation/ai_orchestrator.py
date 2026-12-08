@@ -77,6 +77,15 @@ def generate_search_response(
 
     # Matching/excerpt usam a query já limpa (chat → termos).
     base = build_deterministic_response(resolved_q, evidences)
+    # Recusas semânticas (vaga / município / interno) olham a frase original do usuário.
+    if not (base.get("acts") or []):
+        orig_gate = build_deterministic_response(question, [])
+        if orig_gate.get("refusal_reason") in {
+            "vague_query",
+            "wrong_municipality",
+            "out_of_scope_internal",
+        }:
+            base = orig_gate
     mode = "deterministic"
     raw = base
 
