@@ -70,7 +70,30 @@ def scan_extracted_for_query(
         if len(legal_stem(g)) >= 5
     ]
     hits: list[dict[str, Any]] = []
-    paths = sorted(EXTRACTED_DIR.glob("dom_*.json"), reverse=True)
+    # I3: candidatos via name_mentions (evita varrer 400 JSON).
+    candidate_ids: list[str] = []
+    try:
+        from backend.indexing.database import connect, db_path, init_schema
+        from backend.indexing.name_index import lookup_docs_for_tokens
+
+        db = connect(db_path())
+        try:
+            init_schema(db)
+            candidate_ids = lookup_docs_for_tokens(db, tokens, limit=max_docs)
+        finally:
+            db.close()
+    except Exception:  # noqa: BLE001
+        candidate_ids = []
+
+    if candidate_ids:
+        paths = [
+            EXTRACTED_DIR / f"{doc_id}.json"
+            for doc_id in candidate_ids
+            if (EXTRACTED_DIR / f"{doc_id}.json").is_file()
+        ]
+    else:
+        paths = sorted(EXTRACTED_DIR.glob("dom_*.json"), reverse=True)
+
     scanned = 0
     needle_hits = 0
     parse_cap = min(max_docs, 80 if generics else max_docs)
@@ -83,8 +106,9 @@ def scan_extracted_for_query(
             continue
         scanned += 1
         raw_l = raw.lower()
-        if needle not in raw_l and needle not in raw:
-            continue
+        if not candidate_ids:
+            if needle not in raw_l and needle not in raw:
+                continue
         if legal_needles and not any(stem in raw_l for stem in legal_needles):
             continue
         needle_hits += 1
@@ -131,8 +155,9 @@ def scan_extracted_for_query(
             break
     hits.sort(key=lambda h: float(h.get("match_score") or 0), reverse=True)
     logger.info(
-        "local_mirror_scan q=%r scanned=%s needle_hits=%s kept=%s",
+        "local_mirror_scan q=%r candidates=%s scanned=%s needle_hits=%s kept=%s",
         query[:60],
+        len(candidate_ids),
         scanned,
         needle_hits,
         len(hits),

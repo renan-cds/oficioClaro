@@ -134,22 +134,35 @@ def _rerank_results(question: str, results: list[dict[str, Any]]) -> list[dict[s
 
 
 def _fts_query(question: str) -> str:
+    from backend.retrieval.match_policy import GENERIC_LEGAL, legal_stem, normalize
+
     raw_tokens = TOKEN_RE.findall(question)
     useful: list[str] = []
+    prefixes: list[str] = []
     for token in raw_tokens:
         cleaned = _sanitize_token(token)
         if len(cleaned) <= 2:
             continue
         # Aspas simples protegem acentos/tokens compostos no MATCH.
         useful.append(f'"{cleaned}"' if " " in cleaned else cleaned)
+        norm = normalize(cleaned)
+        # B4: stems jurídicos (exoneração → exoner*) no FTS5.
+        if norm in GENERIC_LEGAL or legal_stem(norm) != norm:
+            stem = legal_stem(norm)
+            if len(stem) >= 5:
+                prefixes.append(f"{stem}*")
     if not useful:
         return ""
     # OR aumenta recall; NEAR prioriza nome/frase com tokens próximos.
     # Sintaxe FTS5: NEAR(token token …, N) — NEAR/N é inválido e quebra o MATCH.
+    parts: list[str] = []
     if len(useful) >= 2:
         near_terms = " ".join(useful[:6])
-        return f"(NEAR({near_terms}, 20)) OR ({' OR '.join(useful)})"
-    return " OR ".join(useful)
+        parts.append(f"NEAR({near_terms}, 20)")
+    parts.append("(" + " OR ".join(useful) + ")")
+    for pref in dict.fromkeys(prefixes):
+        parts.append(pref)
+    return " OR ".join(parts)
 
 
 def search_lexical(

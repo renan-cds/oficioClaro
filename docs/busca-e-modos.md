@@ -105,3 +105,6 @@ curl -sS https://oficio-claro-bauru.fly.dev/api/health
 ```
 
 `ollama: false` na Fly é esperado. O campo `ollama_detail.reason` explica o modo (`off` / URL / unreachable).
+
+Avaliação de ganhos e como ligar Ollama remoto: [ollama-avaliacao.md](ollama-avaliacao.md).  
+Backlog de indexação/busca: [melhorias-indexacao-busca.md](melhorias-indexacao-busca.md).
