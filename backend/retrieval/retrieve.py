@@ -198,6 +198,35 @@ def retrieve(
                     {"raw": pmb_raw, "after_html_filter": len(ranked)},
                 )
                 if not ranked:
+                    # Preferir espelho local estrito antes do enrich/âncoras (latência).
+                    local_ok_early = _local_strict_hits(question, local)
+                    if local_ok_early:
+                        stage(
+                            "local_strict_early",
+                            {"hits": len(local_ok_early)},
+                        )
+                        duration_ms = int(
+                            (time.perf_counter() - started) * 1000
+                        )
+                        return {
+                            "evidences": _tag_provenance(
+                                local_ok_early, "local"
+                            ),
+                            "local_evidences": local,
+                            "sources_used": list(
+                                dict.fromkeys([*sources_used, "pmb_portal"])
+                            ),
+                            "match_policy": POLICY_NAME,
+                            "kind": plan.kind.value,
+                            "plan_reason": plan.reason,
+                            "pmb_raw_count": pmb_raw,
+                            "pmb_after_filter": 0,
+                            "enriched_count": 0,
+                            "duration_ms": duration_ms,
+                            "refusal_reason": None,
+                            "local_hit_count": len(local),
+                            "stages": stages,
+                        }
                     stage("pmb_enrich")
                     ranked = enrich_pmb_hits(question.strip(), raw_hits)
                     # Âncoras: prenome / token incomum primeiro (não 'santos').
