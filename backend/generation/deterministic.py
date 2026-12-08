@@ -272,17 +272,30 @@ def build_deterministic_response(
             "clarification_prompt": None,
         }
 
+    n = len(acts)
+    lead = acts[0] if acts else {}
+    lead_ed = format_edition_display(
+        lead.get("edition"), lead.get("edition_label")
+    )
+    lead_page = lead.get("page_number")
+    lead_bit = ""
+    if lead_ed and lead_page is not None:
+        lead_bit = f" O mais alinhado à pergunta está na {lead_ed} (página {lead_page})."
+    if n == 1:
+        head = "Encontrei 1 publicação candidata no espelho/portal do DOM."
+    else:
+        head = f"Encontrei {n} publicações candidatas no espelho/portal do DOM."
     return {
         "status": "ambiguous",
         "answer": (
-            "Encontrei mais de um trecho candidato. Confira as referências abaixo "
-            "e refine a consulta se necessário — não uni atos distintos."
+            f"{head}{lead_bit} "
+            "Confira os links oficiais abaixo — não uni atos distintos num só resultado."
         ),
         "acts": acts,
         "confidence": "low",
         "refusal_reason": None,
         "scope_note": scope,
         "clarification_prompt": (
-            "Indique o tipo/número do ato ou um detalhe que diferencie os candidatos."
+            "Indique o tipo/número do ato (ex.: exoneração) ou o ano para afunilar."
         ),
     }
