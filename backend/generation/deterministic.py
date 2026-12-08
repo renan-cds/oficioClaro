@@ -7,8 +7,24 @@ from typing import Any
 
 from backend.ingestion.metadata import format_edition_display
 from backend.indexing.scope import build_scope_note, partial_corpus_hint
+from backend.retrieval.match_policy import score_hit
 from backend.retrieval.query_parse import is_protocol_number_query
 from backend.retrieval.ranking import group_top_evidences, should_return_found
+
+
+def _rescore_evidences(
+    question: str, evidences: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Alinha score ao match_policy (ato perto do nome > listagem)."""
+    out: list[dict[str, Any]] = []
+    for item in evidences:
+        row = dict(item)
+        text = row.get("text") or row.get("excerpt") or ""
+        if text:
+            # Substitui score FTS/espelho: senão listagens com 100.0 vencem o ato.
+            row["score"] = score_hit(question, text)
+        out.append(row)
+    return out
 
 VAGUE_RE = re.compile(
     r"^(preciso daquela|aquela publicação|me ajuda|documento antigo)\b",
@@ -66,6 +82,8 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         "revocation_note": None,
         "provenance": item.get("provenance")
         or ("pmb" if item.get("extraction_method") == "pmb_portal" else "local"),
+        "enriched": bool(item.get("enriched")),
+        "enrichment_source": item.get("enrichment_source"),
     }
 
 
@@ -193,7 +211,7 @@ def build_deterministic_response(
             ),
         }
 
-    groups = group_top_evidences(evidences)
+    groups = group_top_evidences(_rescore_evidences(question, evidences))
     # Até 20 citações distintas — nomes aparecem em vários DOs; o antigo teto
     # de 5 descartava hits reais com score FTS menor que o espelho.
     acts = [_act_from_evidence(item) for item, _score in groups[:20]]

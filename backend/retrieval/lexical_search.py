@@ -144,7 +144,13 @@ def _fts_query(question: str) -> str:
         useful.append(f'"{cleaned}"' if " " in cleaned else cleaned)
     if not useful:
         return ""
-    # OR aumenta recall nas consultas em linguagem natural da etapa 1.
+    # OR aumenta recall; NEAR prioriza nome/frase com tokens próximos (FTS5).
+    if len(useful) >= 3:
+        near = " NEAR/20 ".join(useful[:6])
+        return f"({near}) OR ({' OR '.join(useful)})"
+    if len(useful) == 2:
+        near = " NEAR/20 ".join(useful)
+        return f"({near}) OR ({' OR '.join(useful)})"
     return " OR ".join(useful)
 
 

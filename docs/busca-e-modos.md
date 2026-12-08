@@ -42,7 +42,8 @@ Esperado em produção (Fly `gru`): `pmb_hit_count: 18` para `37135`.
 ### Busca lexical / RAG (`/api/search`)
 
 - Orquestração: `backend/generation/ai_orchestrator.py`.
-- Padrão Fly: `fast: true` (só FTS5), `OFICIO_CLARO_AUTO_LLM=0` (sem Ollama na nuvem).
+- Padrão Fly: `fast: true` (só FTS5), `OFICIO_CLARO_AUTO_LLM=0` (sem Ollama na nuvem — VM 2GB + auto-stop; ver ADR-013).
+- Ollama opcional em máquina maior: `OFICIO_CLARO_AUTO_LLM=1`, `OFICIO_CLARO_LLM_MODE=polish|full`, opcionalmente `OFICIO_CLARO_OLLAMA_URL=http://host:11434`.
 - Se a pergunta for interpretada como **protocolo** (5+ dígitos) nesta rota, o backend usa apenas o **espelho local** (`locate_as_evidences`), não o portal — prefira `/api/locate`.
 - Filtros opcionais: `edition`, `year`, `municipality`.
 - `scope_note` na resposta declara quantas edições estão no índice e lacunas por ano.
@@ -103,4 +104,4 @@ Ver também: [autonomous_vm.md](autonomous_vm.md), [harvest.md](harvest.md).
 curl -sS https://oficio-claro-bauru.fly.dev/api/health
 ```
 
-`ollama: false` na Fly é esperado.
+`ollama: false` na Fly é esperado. O campo `ollama_detail.reason` explica o modo (`off` / URL / unreachable).

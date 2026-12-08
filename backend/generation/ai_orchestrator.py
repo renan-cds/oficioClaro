@@ -36,6 +36,7 @@ from backend.generation.deterministic import build_deterministic_response
 from backend.generation.llm import (
     LLMUnavailableError,
     generate_with_ollama,
+    llm_mode,
     llm_structured_response_sane,
     ollama_available,
     polish_answer_with_ollama,
@@ -64,29 +65,40 @@ def generate_search_response(
     )
     evidences = bag["evidences"]
     pmb_mode = "pmb_portal" in bag.get("sources_used", [])
+    # Recuperação é sempre determinística; Ollama só polishes/reescreve texto.
+    # Na Fly: AUTO_LLM=0 (2GB + auto-stop). Em PC/VPS ≥16GB: AUTO_LLM=1 + LLM_MODE=polish.
     use_llm = force_llm
     if use_llm is None:
-        use_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "1") == "1"
+        use_llm = llm_mode() != "off"
+    mode_pref = llm_mode() if force_llm is not False else "off"
+    if force_llm is True and mode_pref == "off":
+        mode_pref = "polish"
 
     base = build_deterministic_response(question, evidences)
     mode = "deterministic"
     raw = base
 
-    if use_llm and ollama_available():
+    if use_llm and mode_pref != "off" and ollama_available():
         try:
-            structured = generate_with_ollama(question, evidences)
-            if llm_structured_response_sane(structured):
-                trial = validate_response(structured)
-                has_acts = bool(trial.get("acts"))
-                st = trial.get("status")
-                if st in {"found", "ambiguous"} and has_acts:
-                    raw = structured
-                    mode = "ollama"
-                elif st in {"not_found", "needs_clarification", "error"} and not (
-                    base.get("status") in {"found", "ambiguous"} and base.get("acts")
-                ):
-                    raw = structured
-                    mode = "ollama"
+            if mode_pref == "full":
+                structured = generate_with_ollama(question, evidences)
+                if llm_structured_response_sane(structured):
+                    trial = validate_response(structured)
+                    has_acts = bool(trial.get("acts"))
+                    st = trial.get("status")
+                    if st in {"found", "ambiguous"} and has_acts:
+                        raw = structured
+                        mode = "ollama"
+                    elif st in {
+                        "not_found",
+                        "needs_clarification",
+                        "error",
+                    } and not (
+                        base.get("status") in {"found", "ambiguous"}
+                        and base.get("acts")
+                    ):
+                        raw = structured
+                        mode = "ollama"
             if mode == "deterministic":
                 polished = polish_answer_with_ollama(question, base)
                 if polished and _polish_is_safe(base, polished):

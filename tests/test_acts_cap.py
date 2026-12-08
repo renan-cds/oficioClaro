@@ -30,9 +30,16 @@ def test_deterministic_returns_more_than_five_name_hits():
         )
     # Score baixo no primeiro (simula FTS) — ainda precisa aparecer.
     evidences[0]["score"] = 36.0
+    evidences[0]["text"] = (
+        "Nomeação em virtude do(a) EXONERAÇÃO de RENAN COSTA DOS SANTOS, cargo efetivo"
+    )
 
-    resp = build_deterministic_response("renan costa dos santos", evidences)
+    resp = build_deterministic_response(
+        "exoneração renan costa dos santos", evidences
+    )
     acts = resp.get("acts") or []
     ids = {a.get("document_id") for a in acts}
     assert len(acts) >= 6
     assert "dom_20260228_4099" in ids
+    # Ato com exoneração perto do nome deve vir antes de listagens.
+    assert acts[0]["document_id"] == "dom_20260228_4099"
