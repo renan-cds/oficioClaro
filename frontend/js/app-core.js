@@ -155,10 +155,16 @@
     const acts = payload.acts || [];
     const count = cards.length || acts.length;
     const answer = (payload.answer || "").trim();
+    const q = ((opts && opts.query) || payload.query || "").trim();
+    const personLink =
+      count > 0 && q && q.split(/\s+/).length >= 2
+        ? `<p class="timeline-link"><a href="/api/person?q=${encodeURIComponent(q)}&limit=50" target="_blank" rel="noopener noreferrer">Ver todas as menções</a></p>`
+        : "";
     const blocks = [
       `<article class="result result-summary" data-status="${escapeHtml(status)}">
         <p class="result-count">${count} resultado${count === 1 ? "" : "s"}</p>
         ${answer ? `<p class="summary-text">${escapeHtml(answer)}</p>` : ""}
+        ${personLink}
       </article>`,
     ];
     if (!count && status === "not_found") {
@@ -466,7 +472,7 @@
         hideProcessSteps();
         setStatus("");
         if (resultsEl) {
-          resultsEl.innerHTML = renderResponseHtml(payload, { layout });
+          resultsEl.innerHTML = renderResponseHtml(payload, { layout, query });
         }
         if (onResultsScreen) onResultsScreen(payload);
         if (modePill) {

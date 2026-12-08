@@ -14,6 +14,7 @@ from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
 from backend.generation.result_cards import act_to_result_card
 from backend.retrieval.locate import build_locate_response
+from backend.retrieval.person_timeline import build_person_timeline
 from backend.retrieval.query_cache import (
     cache_get,
     cache_set,
@@ -61,6 +62,24 @@ class SearchResponse(BaseModel):
     duration_ms: int | None = None
     stages: list[dict[str, Any]] = Field(default_factory=list)
     enriched_count: int = 0
+
+
+@router.get("/person")
+def person_timeline(
+    q: str,
+    limit: int = 50,
+    municipality: str | None = "Bauru",
+) -> dict[str, Any]:
+    """Timeline cronológica de menções a um nome (B8)."""
+    if not q.strip():
+        return {"status": "error", "answer": "Parâmetro q obrigatório.", "acts": []}
+    limit = max(1, min(limit, 80))
+    payload = build_person_timeline(
+        q.strip(), limit=limit, municipality=municipality
+    )
+    acts = payload.get("acts") or []
+    cards = [act_to_result_card(act) for act in acts[:limit]]
+    return {**payload, "result_cards": cards}
 
 
 @router.get("/health")

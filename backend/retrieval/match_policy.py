@@ -239,7 +239,12 @@ def score_hit(query: str, text: str) -> float:
         if near is not None and near <= 500:
             # Mais perto do nome → maior bônus (ato da pessoa, não de terceiros).
             proximity = 1.0 - (near / 500.0)
-            return base + 0.35 + 0.25 * proximity
+            bonus = base + 0.35 + 0.25 * proximity
+            if "exoneracao" in generic and "exoneracao" in blob:
+                bonus += 0.15
+            elif "nomeacao" in generic and "nomeacao" in blob:
+                bonus += 0.1
+            return bonus
         gen_hits = sum(1 for t in generic if legal_token_in_text(t, blob))
         # Ato só longe do nome: bônus mínimo (ainda acima de listagem pura).
         return base + 0.05 * (gen_hits / len(generic))
