@@ -104,16 +104,18 @@
       ? `<span class="card-badge ${card.provenance === "pmb" ? "tag-pmb" : "tag-local"}">${escapeHtml(card.source_badge)}</span>`
       : "";
     const file = pdfFilename(card);
-    const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}"`;
+    const docId = card.document_id || "";
+    const pageNum = card.page_number != null ? String(card.page_number) : "";
+    const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}" data-card-doc="${escapeHtml(docId)}" data-card-page="${escapeHtml(pageNum)}"`;
     const hint =
       card.pdf_mirrored === false && card.official_url
         ? `<p class="hint">PDF ainda não espelhado — download depende do portal.</p>`
         : "";
 
-    // Mobile (B): lista compacta — identidade + trecho + atalho PDF
+    // Mobile (B): lista compacta — toque abre o documento no app
     if (opts.layout === "mobile") {
       return `
-      <article class="result-card result-row"${extra}>
+      <article class="result-card result-row"${extra} role="button" tabindex="0">
         <div class="card-row-main">
           <div class="card-row-head">
             <h2>${escapeHtml(title)}</h2>
@@ -121,7 +123,7 @@
           </div>
           ${snippet ? `<p class="card-snippet">${escapeHtml(snippet)}</p>` : ""}
         </div>
-        <a class="card-link card-link-pdf" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">PDF</a>
+        <span class="card-link card-link-pdf" aria-hidden="true">Abrir</span>
         ${hint}
       </article>`;
     }
@@ -245,8 +247,10 @@
     const detailBody = document.getElementById("detail-body");
     const detailSummary = document.getElementById("detail-summary");
     const detailPdfWrap = document.getElementById("detail-pdf-wrap");
-    const detailPdfFrame = document.getElementById("detail-pdf-frame");
+    const detailPdfPages = document.getElementById("detail-pdf-pages");
+    const detailPdfStatus = document.getElementById("detail-pdf-status");
     const detailPdfHint = document.getElementById("detail-pdf-hint");
+    let activePdfJob = null;
 
     paintRecentList(recentEl, queryInput, charCountEl, layout);
 
@@ -352,29 +356,64 @@
         const downloadUrl = card.dataset.cardDownload || card.dataset.cardUrl || "#";
         const viewerUrl = card.dataset.cardViewer || downloadUrl;
         const mirrored = card.dataset.cardMirrored === "1";
-        const apiPdf =
-          mirrored && viewerUrl.includes("/api/pdf/") && !viewerUrl.includes("download=1");
+        const docId = card.dataset.cardDoc || "";
+        const pageNum = parseInt(card.dataset.cardPage || "0", 10) || 0;
+        // Preferir cópia local /api/pdf (mesma origem) para render in-app.
+        let inAppUrl = "";
+        if (docId) {
+          inAppUrl = `/api/pdf/${encodeURIComponent(docId)}`;
+        } else if (viewerUrl.includes("/api/pdf/")) {
+          inAppUrl = viewerUrl.split("#")[0].split("?")[0];
+        }
+        const canInApp = Boolean(inAppUrl) && (mirrored || docId);
         if (detailTitle) detailTitle.textContent = title;
         if (detailBody) {
           detailBody.textContent = snippet;
-          detailBody.hidden = Boolean(apiPdf && snippet);
+          detailBody.hidden = canInApp;
           detailBody.dataset.pdfUrl = downloadUrl;
         }
-        if (detailPdfWrap && detailPdfFrame) {
-          if (apiPdf) {
+        if (activePdfJob && activePdfJob.cancel) activePdfJob.cancel();
+        if (detailPdfWrap && detailPdfPages) {
+          detailPdfPages.innerHTML = "";
+          if (canInApp && window.OficioClaroPdf?.renderInApp) {
             detailPdfWrap.hidden = false;
-            detailPdfFrame.src = viewerUrl.split("#")[0];
             if (detailPdfHint) {
               detailPdfHint.hidden = true;
               detailPdfHint.textContent = "";
             }
+            if (detailPdfStatus) detailPdfStatus.hidden = false;
+            activePdfJob = window.OficioClaroPdf.renderInApp(inAppUrl, detailPdfPages, {
+              page: pageNum || undefined,
+              onStatus(msg) {
+                if (!detailPdfStatus) return;
+                if (msg) {
+                  detailPdfStatus.hidden = false;
+                  detailPdfStatus.textContent = msg;
+                } else {
+                  detailPdfStatus.hidden = true;
+                  detailPdfStatus.textContent = "";
+                }
+              },
+              onError() {
+                if (detailBody) detailBody.hidden = false;
+                if (detailPdfHint) {
+                  detailPdfHint.hidden = false;
+                  detailPdfHint.textContent =
+                    "Não deu para mostrar o PDF aqui. Use Salvar PDF.";
+                }
+              },
+            });
           } else {
             detailPdfWrap.hidden = true;
-            detailPdfFrame.removeAttribute("src");
+            if (detailPdfStatus) {
+              detailPdfStatus.hidden = true;
+              detailPdfStatus.textContent = "";
+            }
             if (detailPdfHint) {
               detailPdfHint.hidden = false;
-              detailPdfHint.textContent =
-                "PDF não espelhado neste servidor — use Baixar PDF (portal PMB) ou rode o harvest na VPS.";
+              detailPdfHint.textContent = mirrored
+                ? "Use Salvar PDF para abrir o arquivo."
+                : "PDF ainda não espelhado neste servidor — Salvar PDF abre o portal da prefeitura.";
             }
           }
         }

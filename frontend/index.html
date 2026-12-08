@@ -194,8 +194,9 @@
             <button type="button" data-detail-tab="resumo">Resumo com IA</button>
           </div>
           <div id="detail-pane-documento" class="detail-pane">
+            <p id="detail-pdf-status" class="pdf-status" hidden aria-live="polite"></p>
             <div id="detail-pdf-wrap" class="pdf-viewer-wrap" hidden>
-              <iframe id="detail-pdf-frame" class="pdf-viewer" title="Visualização do PDF"></iframe>
+              <div id="detail-pdf-pages" class="pdf-pages" role="document" aria-label="Páginas do PDF"></div>
             </div>
             <div id="detail-body" class="doc-preview"></div>
             <p id="detail-pdf-hint" class="hint" hidden></p>
@@ -203,8 +204,8 @@
           <div id="detail-pane-resumo" class="detail-pane hidden">
             <p id="detail-summary" class="doc-preview muted"></p>
           </div>
-          <button type="button" id="detail-download" class="btn-primary full">
-            Baixar PDF
+          <button type="button" id="detail-download" class="btn-secondary full">
+            Salvar PDF
           </button>
         </section>
       </div>

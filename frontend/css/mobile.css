@@ -219,13 +219,31 @@
   color: var(--muted);
 }
 
+.pdf-status {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .pdf-viewer-wrap {
   margin-bottom: var(--space-sm);
 }
 
-.pdf-viewer {
+.pdf-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  max-height: min(68vh, 560px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.25rem 0;
+}
+
+.pdf-page-canvas {
   width: 100%;
-  height: min(62vh, 480px);
+  height: auto;
+  display: block;
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: #fff;
