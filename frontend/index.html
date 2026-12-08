@@ -99,12 +99,6 @@
         <section id="process-steps" class="process-panel" aria-live="polite" hidden></section>
         <section id="status" class="status" role="status" aria-live="polite" hidden></section>
         <section id="results" class="results results-grid" aria-live="polite"></section>
-        <section
-          class="feedback-panel"
-          data-feedback-panel
-          hidden
-          aria-label="Pesquisa de adoção"
-        ></section>
       </main>
 
       <footer class="footer">
@@ -176,12 +170,6 @@
           <button type="button" class="text-back" data-back="ask">← Nova busca</button>
           <h2 class="screen-title">Resultados</h2>
           <div id="results-mobile" class="results mobile-results"></div>
-          <section
-            class="feedback-panel"
-            data-feedback-panel
-            hidden
-            aria-label="Pesquisa de adoção"
-          ></section>
         </section>
 
         <section id="screen-detail" class="mobile-screen" hidden>
@@ -209,6 +197,26 @@
         </section>
       </div>
     </div>
+
+    <button
+      type="button"
+      id="feedback-open"
+      class="feedback-fab"
+      aria-haspopup="dialog"
+      aria-controls="feedback-sheet"
+    >
+      Feedback
+    </button>
+
+    <dialog id="feedback-sheet" class="feedback-sheet" aria-labelledby="feedback-sheet-title">
+      <div class="feedback-sheet-head">
+        <h2 id="feedback-sheet-title" class="sr-only">Pesquisa de opinião</h2>
+        <button type="button" class="feedback-sheet-close" data-feedback-close aria-label="Fechar">
+          Fechar
+        </button>
+      </div>
+      <section class="feedback-panel" data-feedback-panel aria-label="Pesquisa de adoção"></section>
+    </dialog>
 
     <dialog id="feedback-confirm" class="feedback-dialog">
       <form method="dialog" class="feedback-dialog-body">
