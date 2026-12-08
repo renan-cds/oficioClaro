@@ -100,7 +100,7 @@ def _act_from_evidence(item: dict[str, Any], query: str = "") -> dict[str, Any]:
         "excerpt": excerpt,
         "document_id": item.get("document_id"),
         "source_url": source_link,
-        "chunk_ids": [item.get("chunk_id")],
+        "chunk_ids": [cid for cid in [item.get("chunk_id")] if cid],
         "revoked": None,
         "revocation_note": None,
         "provenance": item.get("provenance")
