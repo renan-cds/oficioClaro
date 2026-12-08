@@ -723,3 +723,143 @@ button:disabled {
     transform: translateY(0);
   }
 }
+/* Pesquisa de adoção / pagamento */
+.feedback-panel {
+  margin: 1.25rem 0 0.5rem;
+  padding: 1rem 1.1rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--paper) 88%, #fff);
+}
+
+.feedback-kicker {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.feedback-title {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+  color: var(--ink);
+}
+
+.feedback-sub {
+  margin: 0 0 0.85rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.feedback-q {
+  margin: 0 0 0.85rem;
+  padding: 0;
+  border: 0;
+}
+
+.feedback-q legend {
+  margin: 0 0 0.45rem;
+  padding: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.feedback-choices {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.feedback-choice {
+  flex: 1;
+  appearance: none;
+  border: 1px solid rgba(69, 46, 158, 0.2);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--leaf-dark);
+  font: inherit;
+  font-weight: 650;
+  padding: 0.55rem 0.75rem;
+  cursor: pointer;
+}
+
+.feedback-choice.is-selected {
+  background: var(--leaf);
+  border-color: var(--leaf);
+  color: #fff;
+}
+
+.feedback-submit {
+  margin-top: 0.25rem;
+}
+
+.feedback-submit:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.feedback-msg {
+  margin: 0.55rem 0 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.feedback-msg[data-kind="error"] {
+  color: var(--danger);
+}
+
+.feedback-done-text {
+  margin: 0.35rem 0 0;
+  font-size: 0.92rem;
+  color: var(--ink);
+}
+
+.feedback-dialog {
+  border: 0;
+  border-radius: var(--radius-lg);
+  padding: 0;
+  max-width: min(22rem, calc(100vw - 2rem));
+  box-shadow: var(--shadow);
+}
+
+.feedback-dialog::backdrop {
+  background: rgba(31, 22, 53, 0.45);
+}
+
+.feedback-dialog-body {
+  margin: 0;
+  padding: 1.15rem 1.2rem 1.2rem;
+}
+
+.feedback-dialog-body h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.05rem;
+}
+
+.feedback-dialog-body p {
+  margin: 0 0 0.65rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.feedback-dialog-summary {
+  padding: 0.55rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: rgba(107, 76, 230, 0.08);
+  color: var(--ink) !important;
+  font-weight: 600;
+}
+
+.feedback-dialog-actions {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.85rem;
+}
+
+.feedback-dialog-actions .btn-secondary,
+.feedback-dialog-actions .btn-primary {
+  min-width: 6.5rem;
+}

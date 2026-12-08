@@ -99,6 +99,12 @@
         <section id="process-steps" class="process-panel" aria-live="polite" hidden></section>
         <section id="status" class="status" role="status" aria-live="polite" hidden></section>
         <section id="results" class="results results-grid" aria-live="polite"></section>
+        <section
+          class="feedback-panel"
+          data-feedback-panel
+          hidden
+          aria-label="Pesquisa de adoção"
+        ></section>
       </main>
 
       <footer class="footer">
@@ -170,6 +176,12 @@
           <button type="button" class="text-back" data-back="ask">← Nova busca</button>
           <h2 class="screen-title">Resultados</h2>
           <div id="results-mobile" class="results mobile-results"></div>
+          <section
+            class="feedback-panel"
+            data-feedback-panel
+            hidden
+            aria-label="Pesquisa de adoção"
+          ></section>
         </section>
 
         <section id="screen-detail" class="mobile-screen" hidden>
@@ -198,10 +210,23 @@
       </div>
     </div>
 
+    <dialog id="feedback-confirm" class="feedback-dialog">
+      <form method="dialog" class="feedback-dialog-body">
+        <h3>Confirmar envio?</h3>
+        <p>Suas respostas serão registradas e <strong>não poderão ser alteradas</strong>.</p>
+        <p class="feedback-dialog-summary" data-feedback-summary></p>
+        <div class="feedback-dialog-actions">
+          <button type="submit" value="cancel" class="btn-secondary">Cancelar</button>
+          <button type="submit" value="confirm" class="btn-primary">Confirmar</button>
+        </div>
+      </form>
+    </dialog>
+
     <script src="js/pdf.js" defer></script>
     <script src="js/static_search.js" defer></script>
     <script src="js/search.js" defer></script>
     <script src="js/app-core.js" defer></script>
+    <script src="js/feedback.js" defer></script>
     <span id="mode-pill" class="sr-only" aria-live="polite">DOM · Bauru</span>
 
     <script src="js/app.js" defer></script>

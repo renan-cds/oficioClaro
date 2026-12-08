@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api.routes.documents import router as documents_router
+from backend.api.routes.feedback import router as feedback_router
 from backend.api.routes.locate import router as locate_router
 from backend.api.routes.search import router as search_router
 from backend.paths import ROOT
@@ -51,6 +52,7 @@ app.add_middleware(
 app.include_router(search_router)
 app.include_router(locate_router)
 app.include_router(documents_router)
+app.include_router(feedback_router)
 
 FRONTEND_DIR = ROOT / "frontend"
 DESIGN_DIR = ROOT / "docs" / "design"
