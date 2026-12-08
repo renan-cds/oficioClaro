@@ -1,6 +1,6 @@
 /**
  * Visualização in-app de PDF (mobile) com PDF.js — estilo WhatsApp:
- * baixa o arquivo e renderiza páginas em canvas, sem sair do app.
+ * baixa o arquivo e renderiza a página do trecho em alta nitidez.
  */
 (function () {
   const PDFJS_CDN = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174";
@@ -50,14 +50,40 @@
   }
 
   /**
+   * Renderiza uma página em canvas nítido (respeita devicePixelRatio).
+   */
+  async function renderPageCanvas(page, cssWidth) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const width = Math.max(280, cssWidth || 320);
+    const scale = (width * dpr) / baseViewport.width;
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.className = "pdf-page-canvas";
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${Math.floor(viewport.height / dpr)}px`;
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (ctx) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+    }
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas;
+  }
+
+  /**
    * Renderiza PDF em `container` (limpa o conteúdo).
+   * Prioriza a página do trecho (opts.page) em alta qualidade.
    * Retorna { cancel() }.
    */
   function renderInApp(url, container, opts) {
     const token = ++activeRenderToken;
     const options = opts || {};
-    const focusPage = options.page || parsePageFromUrl(url);
+    const focusPage = Math.max(1, options.page || parsePageFromUrl(url) || 1);
     const onStatus = typeof options.onStatus === "function" ? options.onStatus : () => {};
+    const radius = Math.max(0, options.pageRadius ?? 1);
 
     if (!container) {
       return { cancel() {} };
@@ -68,10 +94,7 @@
     onStatus("Baixando documento…");
 
     const baseUrl = String(url || "").split("#")[0].split("?")[0];
-    // Preferir visualização (sem download=1) para Content-Disposition inline
-    const fetchUrl = baseUrl.includes("/api/pdf/")
-      ? `${baseUrl}${baseUrl.includes("?") ? "" : ""}`
-      : baseUrl;
+    const fetchUrl = baseUrl;
 
     const job = (async () => {
       const lib = await loadPdfJs();
@@ -86,33 +109,47 @@
       if (token !== activeRenderToken) return;
 
       const total = pdf.numPages;
-      onStatus(`Documento · ${total} página${total === 1 ? "" : "s"}`);
+      const target = Math.min(focusPage, total);
+      const from = Math.max(1, target - radius);
+      const to = Math.min(total, target + radius);
+      const cssWidth = Math.max(
+        280,
+        container.clientWidth || window.innerWidth - 32
+      );
 
-      const maxPages = Math.min(total, options.maxPages || 40);
-      for (let pageNum = 1; pageNum <= maxPages; pageNum++) {
+      onStatus(
+        total === 1
+          ? "Documento · 1 página"
+          : `Página ${target} de ${total}`
+      );
+
+      for (let pageNum = from; pageNum <= to; pageNum++) {
         if (token !== activeRenderToken) return;
         const page = await pdf.getPage(pageNum);
-        const baseViewport = page.getViewport({ scale: 1 });
-        const width = Math.max(280, container.clientWidth || window.innerWidth - 32);
-        const scale = width / baseViewport.width;
-        const viewport = page.getViewport({ scale: Math.min(scale, 2.2) });
-        const canvas = document.createElement("canvas");
-        canvas.className = "pdf-page-canvas";
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
-        canvas.dataset.page = String(pageNum);
-        const ctx = canvas.getContext("2d");
-        await page.render({ canvasContext: ctx, viewport }).promise;
+        const canvas = await renderPageCanvas(page, cssWidth);
         if (token !== activeRenderToken) return;
+        canvas.dataset.page = String(pageNum);
+        if (pageNum === target) {
+          canvas.classList.add("is-focus-page");
+          const label = document.createElement("p");
+          label.className = "pdf-page-label";
+          label.textContent =
+            from === to
+              ? `Página ${pageNum}`
+              : `Página do trecho · ${pageNum}`;
+          container.appendChild(label);
+        }
         container.appendChild(canvas);
-        if (pageNum === focusPage) {
-          canvas.scrollIntoView({ block: "start" });
+        if (pageNum === target) {
+          canvas.scrollIntoView({ block: "nearest" });
         }
       }
-      if (maxPages < total) {
+
+      if (from > 1 || to < total) {
         const more = document.createElement("p");
         more.className = "hint";
-        more.textContent = `Mostrando ${maxPages} de ${total} páginas. Use Salvar PDF para o arquivo completo.`;
+        more.textContent =
+          `Mostrando página${from === to ? "" : "s"} ${from === to ? String(from) : `${from}–${to}`} de ${total}. Use Salvar PDF para o arquivo completo.`;
         container.appendChild(more);
       }
       onStatus("");

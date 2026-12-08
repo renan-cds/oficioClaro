@@ -26,7 +26,12 @@ router = APIRouter(prefix="/api", tags=["search"])
 
 
 class SearchRequest(BaseModel):
-    query: str = Field(..., min_length=1, description="Pergunta em linguagem natural")
+    query: str = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="Pergunta em linguagem natural (até 200 caracteres)",
+    )
     limit: int = Field(8, ge=1, le=50)
     use_llm: bool | None = Field(
         None,

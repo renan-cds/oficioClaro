@@ -106,7 +106,8 @@
     const file = pdfFilename(card);
     const docId = card.document_id || "";
     const pageNum = card.page_number != null ? String(card.page_number) : "";
-    const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}" data-card-doc="${escapeHtml(docId)}" data-card-page="${escapeHtml(pageNum)}"`;
+    // encodeURIComponent evita quebrar o atributo com aspas/quebras de linha do trecho
+    const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${encodeURIComponent(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}" data-card-doc="${escapeHtml(docId)}" data-card-page="${escapeHtml(pageNum)}"`;
     const hint =
       card.pdf_mirrored === false && card.official_url
         ? `<p class="hint">PDF ainda não espelhado — download depende do portal.</p>`
@@ -219,9 +220,11 @@
     container.querySelectorAll(".recent-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (!queryInput) return;
-        const q = btn.dataset.query || "";
+        const max = Number(queryInput.getAttribute("maxlength") || 200);
+        const q = String(btn.dataset.query || "").slice(0, max);
         queryInput.value = q;
         if (charCountEl) charCountEl.textContent = String(queryInput.value.length);
+        queryInput.focus();
       });
     });
   }
@@ -254,12 +257,19 @@
 
     paintRecentList(recentEl, queryInput, charCountEl, layout);
 
-    if (queryInput && charCountEl) {
-      const updateCount = () => {
-        charCountEl.textContent = String(queryInput.value.length);
-      };
-      queryInput.addEventListener("input", updateCount);
-      updateCount();
+    const QUERY_MAX = 200;
+    if (queryInput) {
+      queryInput.setAttribute("maxlength", String(QUERY_MAX));
+      if (charCountEl) {
+        const updateCount = () => {
+          if (queryInput.value.length > QUERY_MAX) {
+            queryInput.value = queryInput.value.slice(0, QUERY_MAX);
+          }
+          charCountEl.textContent = String(queryInput.value.length);
+        };
+        queryInput.addEventListener("input", updateCount);
+        updateCount();
+      }
     }
 
     function setStatus(message, kind = "loading") {
@@ -352,7 +362,12 @@
           event.preventDefault();
         }
         const title = card.dataset.cardTitle || "Documento";
-        const snippet = card.dataset.cardSnippet || "";
+        let snippet = "";
+        try {
+          snippet = decodeURIComponent(card.dataset.cardSnippet || "");
+        } catch {
+          snippet = card.dataset.cardSnippet || "";
+        }
         const downloadUrl = card.dataset.cardDownload || card.dataset.cardUrl || "#";
         const viewerUrl = card.dataset.cardViewer || downloadUrl;
         const mirrored = card.dataset.cardMirrored === "1";
@@ -368,6 +383,7 @@
         const canInApp = Boolean(inAppUrl) && (mirrored || docId);
         if (detailTitle) detailTitle.textContent = title;
         if (detailBody) {
+          // No documento, o trecho fica na aba Resumo; aqui só fallback sem PDF.
           detailBody.textContent = snippet;
           detailBody.hidden = canInApp;
           detailBody.dataset.pdfUrl = downloadUrl;
@@ -383,7 +399,8 @@
             }
             if (detailPdfStatus) detailPdfStatus.hidden = false;
             activePdfJob = window.OficioClaroPdf.renderInApp(inAppUrl, detailPdfPages, {
-              page: pageNum || undefined,
+              page: pageNum || 1,
+              pageRadius: 1,
               onStatus(msg) {
                 if (!detailPdfStatus) return;
                 if (msg) {
@@ -418,18 +435,25 @@
           }
         }
         if (detailSummary) {
-          detailSummary.textContent =
-            snippet ||
-            "Resumo gerado a partir do trecho localizado no DOM. Ative use_llm na API para texto mais elaborado.";
+          detailSummary.textContent = snippet.trim()
+            ? snippet.trim()
+            : "Não há trecho indexado para este resultado. Abra o documento para conferir o PDF.";
+          detailSummary.classList.toggle("is-empty", !snippet.trim());
         }
+        // Sempre abrir na aba Documento (PDF nítido da página do trecho)
+        document.querySelectorAll("[data-detail-tab]").forEach((t) => {
+          t.classList.toggle("is-active", t.dataset.detailTab === "documento");
+        });
+        document.getElementById("detail-pane-documento")?.classList.remove("hidden");
+        document.getElementById("detail-pane-resumo")?.classList.add("hidden");
         onDetailScreen({ title, snippet, url: downloadUrl });
       });
     }
 
-    document.querySelectorAll('[data-detail-tab]').forEach((tab) => {
+    document.querySelectorAll("[data-detail-tab]").forEach((tab) => {
       tab.addEventListener("click", () => {
         const target = tab.dataset.detailTab;
-        document.querySelectorAll('[data-detail-tab]').forEach((t) => {
+        document.querySelectorAll("[data-detail-tab]").forEach((t) => {
           t.classList.toggle("is-active", t === tab);
         });
         document.getElementById("detail-pane-documento")?.classList.toggle(
@@ -466,7 +490,11 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const query = queryInput.value.trim();
+      let query = (queryInput?.value || "").trim();
+      if (query.length > QUERY_MAX) {
+        query = query.slice(0, QUERY_MAX);
+        if (queryInput) queryInput.value = query;
+      }
       if (!query) {
         setStatus("Digite uma pergunta sobre o Diário Oficial.", "error");
         if (resultsEl) resultsEl.innerHTML = "";

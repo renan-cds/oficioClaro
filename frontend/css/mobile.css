@@ -234,10 +234,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  max-height: min(68vh, 560px);
+  max-height: min(72vh, 640px);
   overflow: auto;
   -webkit-overflow-scrolling: touch;
   padding: 0.25rem 0;
+}
+
+.pdf-page-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .pdf-page-canvas {
@@ -247,6 +254,39 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
   background: #fff;
+  image-rendering: auto;
+}
+
+.pdf-page-canvas.is-focus-page {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent, #1a5f4a) 35%, transparent);
+}
+
+.excerpt-label {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.doc-excerpt {
+  margin: 0;
+  padding: 0.85rem 1rem;
+  border-left: 3px solid var(--accent, #1a5f4a);
+  background: color-mix(in srgb, var(--surface, #fff) 88%, var(--accent, #1a5f4a) 12%);
+  border-radius: 0 var(--radius-md, 8px) var(--radius-md, 8px) 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  color: var(--ink, #122);
+}
+
+.doc-excerpt.is-empty {
+  opacity: 0.75;
+  font-style: italic;
+  border-left-color: var(--line, #ccc);
+  background: transparent;
 }
 
 #screen-ask .query-field {

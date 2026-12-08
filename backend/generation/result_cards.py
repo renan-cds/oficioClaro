@@ -36,8 +36,8 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     )
 
     snippet = (act.get("excerpt") or act.get("title") or "").strip()
-    if len(snippet) > 220:
-        snippet = snippet[:219].rstrip() + "…"
+    if len(snippet) > 360:
+        snippet = snippet[:359].rstrip() + "…"
 
     doc_id = act.get("document_id")
     official_page = act.get("source_url")

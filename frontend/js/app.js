@@ -9,12 +9,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function initMobile() {
     const screens = {
-      home: document.getElementById("screen-home"),
       ask: document.getElementById("screen-ask"),
       process: document.getElementById("screen-process"),
       results: document.getElementById("screen-results"),
       detail: document.getElementById("screen-detail"),
     };
+    // Tela inicial (hero) fica fora do fluxo — busca abre direto.
+    const home = document.getElementById("screen-home");
+    if (home) home.hidden = true;
 
     function show(name) {
       Object.entries(screens).forEach(([key, el]) => {
@@ -25,8 +27,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     document.querySelectorAll("[data-back]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const target = btn.dataset.back || "home";
-        show(target);
+        const target = btn.dataset.back || "ask";
+        show(target === "home" ? "ask" : target);
       });
     });
 
@@ -45,7 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
       onDetailScreen: () => show("detail"),
     });
 
-    show("home");
+    show("ask");
+    document.getElementById("query-mobile")?.focus();
   }
 
   function boot() {
