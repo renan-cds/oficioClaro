@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import time
 from collections.abc import Callable
 from typing import Any
@@ -165,6 +166,13 @@ def retrieve(
             on_stage(name, detail)
 
     started = time.perf_counter()
+    # B3: orçamento total — evita timeout HTTP de 60–90s no enrich.
+    budget_s = float(os.getenv("OFICIO_RETRIEVE_BUDGET_S", "22"))
+    deadline = started + budget_s
+
+    def remaining() -> float:
+        return deadline - time.perf_counter()
+
     plan = plan or classify(question)
     stage("classify", {"kind": plan.kind.value, "reason": plan.reason})
     parsed = parse_query_filters(
@@ -327,36 +335,45 @@ def retrieve(
                             "local_hit_count": len(local),
                             "stages": stages,
                         }
-                    stage("pmb_enrich")
-                    ranked = enrich_pmb_hits(
-                        question.strip(),
-                        raw_hits,
-                        max_scan=min(40, max(12, target * 2)),
-                        max_downloads=min(12, target),
-                    )
-                    # Âncoras: prenome / token incomum primeiro (não 'santos').
-                    if not ranked:
-                        for anchor in pick_portal_anchors(question):
-                            stage("pmb_anchor", {"anchor": anchor})
-                            alt = search_pmb_portal(anchor)
-                            if alt.get("status") == "ok" and alt.get("hits"):
-                                ranked = enrich_pmb_hits(
-                                    question.strip(),
-                                    alt["hits"],
-                                    max_scan=min(40, max(12, target * 2)),
-                                    max_downloads=min(12, target),
-                                )
-                                pmb_raw = max(pmb_raw, len(alt["hits"]))
-                                if ranked:
+                    if remaining() < 6:
+                        stage(
+                            "pmb_enrich_skip",
+                            {"remaining_s": round(remaining(), 2)},
+                        )
+                        ranked = []
+                    else:
+                        stage("pmb_enrich")
+                        ranked = enrich_pmb_hits(
+                            question.strip(),
+                            raw_hits,
+                            max_scan=min(24, max(8, target)),
+                            max_downloads=min(6, target),
+                        )
+                        # Âncoras: prenome / token incomum primeiro (não 'santos').
+                        if not ranked and remaining() >= 5:
+                            for anchor in pick_portal_anchors(question):
+                                if remaining() < 4:
                                     break
-                    enriched_count = max(
-                        enriched_count,
-                        sum(1 for h in ranked if h.get("enriched")),
-                    )
-                    stage(
-                        "pmb_enrich_done",
-                        {"kept": len(ranked), "enriched": enriched_count},
-                    )
+                                stage("pmb_anchor", {"anchor": anchor})
+                                alt = search_pmb_portal(anchor)
+                                if alt.get("status") == "ok" and alt.get("hits"):
+                                    ranked = enrich_pmb_hits(
+                                        question.strip(),
+                                        alt["hits"],
+                                        max_scan=min(24, max(8, target)),
+                                        max_downloads=min(6, target),
+                                    )
+                                    pmb_raw = max(pmb_raw, len(alt["hits"]))
+                                    if ranked:
+                                        break
+                        enriched_count = max(
+                            enriched_count,
+                            sum(1 for h in ranked if h.get("enriched")),
+                        )
+                        stage(
+                            "pmb_enrich_done",
+                            {"kept": len(ranked), "enriched": enriched_count},
+                        )
                 pmb_filtered = len(ranked)
                 sources_used = list(
                     dict.fromkeys([*sources_used, "pmb_portal"])

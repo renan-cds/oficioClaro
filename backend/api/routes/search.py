@@ -14,6 +14,11 @@ from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
 from backend.generation.result_cards import act_to_result_card
 from backend.retrieval.locate import build_locate_response
+from backend.retrieval.query_cache import (
+    cache_get,
+    cache_set,
+    search_cache_key,
+)
 from backend.retrieval.query_router import QueryKind, classify
 
 router = APIRouter(prefix="/api", tags=["search"])
@@ -76,6 +81,20 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
         force_llm = auto_llm
     else:
         force_llm = body.use_llm
+    cache_key = search_cache_key(
+        body.query,
+        limit=body.limit,
+        fast=body.fast,
+        municipality=body.municipality,
+        edition=body.edition,
+        year=body.year,
+    )
+    # Cache só em busca síncrona sem stream (on_stage=None).
+    if on_stage is None:
+        cached = cache_get(cache_key)
+        if isinstance(cached, dict):
+            return SearchResponse(**cached)
+
     validated = generate_search_response(
         body.query,
         limit=body.limit,
@@ -88,7 +107,7 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
     )
     acts = validated.get("acts", [])
     cards = [act_to_result_card(act) for act in acts[: body.limit]]
-    return SearchResponse(
+    response = SearchResponse(
         status=validated.get("status", "error"),
         answer=validated.get("answer", ""),
         acts=acts,
@@ -109,6 +128,9 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
         stages=list(validated.get("stages") or []),
         enriched_count=int(validated.get("enriched_count") or 0),
     )
+    if on_stage is None and response.status in {"found", "ambiguous", "not_found"}:
+        cache_set(cache_key, response.model_dump())
+    return response
 
 
 @router.post("/search", response_model=SearchResponse)

@@ -17,10 +17,10 @@ Prioridade alinhada a R$ 0, paridade PMB e casos reais (protocolo, nome, ato+nom
 
 | # | Melhoria | Efeito | Esforço |
 |---|----------|--------|---------|
-| I1 | **Terminar reindex** `extracted → FTS` (`--only-missing` + cron Fly) | Nome/ato passam a achar no FTS sem varrer 200 JSON | Baixo (ops) |
+| I1 | **Terminar reindex** `extracted → FTS` (`--only-missing` + cron Fly) | Nome/ato passam a achar no FTS sem varrer 200 JSON | **Script** `reindex_missing_cron.sh` |
 | I2 | **Harvest gaps** 2020–2025 + volume | Cobertura real; `scope_note` honesto | Médio (ops/rede PMB) |
-| I3 | **Índice invertido de pessoas** no ingest (`token distintivo → [(doc, page)]`) | Mirror deixa de escanear o corpus inteiro; latência ↓ | Médio |
-| I4 | **Coluna FTS de nomes normalizados** (sem stopword dos/da) | NEAR/frase mais limpa | Baixo–médio |
+| I3 | **Índice invertido de pessoas** no ingest (`name_mentions`) | Mirror deixa de escanear o corpus inteiro; latência ↓ | **Feito** |
+| I4 | **Coluna FTS de nomes normalizados** (sem stopword dos/da) | NEAR/frase mais limpa | Parcial (NEAR + stems) |
 | I5 | **Identifiers ricos** (protocolo, CPF mascarado, matrícula) na tabela `identifiers` | Locate local aproxima o portal | Médio |
 | I6 | **Tipo de ato por página** (exoneração, nomeação, portaria…) no chunk | Facet + ranking | Médio |
 | I7 | **Deduplicar edições** / specials no catálogo | Menos lixo no harvest | Baixo |
@@ -32,11 +32,11 @@ Prioridade alinhada a R$ 0, paridade PMB e casos reais (protocolo, nome, ato+nom
 |---|----------|--------|---------|
 | B1 | FTS `NEAR(…, 20)` + OR (já em #38) | Nomes menos “OR solto” | Feito |
 | B2 | Rescore `score_hit` (ato perto do nome) (já em #38) | Exoneração sobe vs listagem | Feito |
-| B3 | **Orçamento de tempo** por estágio (PMB 2s, mirror 3s, enrich 5s) | Sem timeout de 90s | Baixo |
-| B4 | **Sinônimos de ato** (exoner*/exonera/exonerado) na query | Menos falso negativo jurídico | Baixo |
+| B3 | **Orçamento de tempo** (`OFICIO_RETRIEVE_BUDGET_S`, default 22s) | Sem timeout de 90s | **Feito** |
+| B4 | **Sinônimos de ato** (`exoner*` no FTS) | Menos falso negativo jurídico | **Feito** |
 | B5 | **Paralelo** local+PMB com merge por `document_id` | Latência ↓ | Médio |
-| B6 | Cache LRU de queries quentes (nome completo) | UX; R$ 0 | Baixo |
-| B7 | Facets UI: ano / tipo de ato | Usuário refina 6 hits | Médio (front) |
+| B6 | Cache LRU de queries quentes (TTL 5 min) | UX; R$ 0 | **Feito** |
+| B7 | Facets UI: ano | Usuário refina hits | **Feito** (filtro ano) |
 | B8 | Timeline por pessoa (“todas as menções”) | Produto “ficha” | Médio |
 | B9 | Correção ortográfica leve de nomes | Recall | Médio |
 | B10 | Embeddings híbridos | Só pergunta aberta | Alto |

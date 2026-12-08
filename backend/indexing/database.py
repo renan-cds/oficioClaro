@@ -69,6 +69,14 @@ def init_schema(conn: sqlite3.Connection) -> None:
         );
         CREATE INDEX IF NOT EXISTS idx_identifiers_norm ON identifiers(value_norm);
         CREATE INDEX IF NOT EXISTS idx_identifiers_doc_page ON identifiers(document_id, page_number);
+
+        CREATE TABLE IF NOT EXISTS name_mentions (
+            token TEXT NOT NULL,
+            document_id TEXT NOT NULL,
+            page_number INTEGER NOT NULL,
+            PRIMARY KEY (token, document_id, page_number)
+        );
+        CREATE INDEX IF NOT EXISTS idx_name_mentions_token ON name_mentions(token);
         """
     )
     # FTS5: CREATE VIRTUAL TABLE IF NOT EXISTS é suportado no SQLite recente.
@@ -97,6 +105,7 @@ def clear_index(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         DELETE FROM chunks_fts;
+        DELETE FROM name_mentions;
         DELETE FROM identifiers;
         DELETE FROM chunks;
         DELETE FROM documents;

@@ -403,11 +403,17 @@
       }, 3500);
 
       try {
+        const yearDesktop = document.getElementById("year-filter");
+        const yearMobile = document.getElementById("year-filter-mobile");
+        const yearSource =
+          layout === "mobile" && yearMobile ? yearMobile : yearDesktop;
+        const year = yearSource && yearSource.value ? yearSource.value : undefined;
         const payload = await window.OficioClaroSearch.searchActs(query, {
           apiOrigin,
           fast: true,
           use_llm: false,
           limit: 20,
+          year,
           stream: true,
           onStage: applyLiveStage,
         });

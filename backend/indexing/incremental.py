@@ -16,6 +16,7 @@ from backend.indexing.database import (
     insert_identifiers,
     upsert_document,
 )
+from backend.indexing.name_index import replace_name_mentions_for_document
 from backend.ingestion.metadata import SourceDocument, parse_do_filename
 from backend.ingestion.pdf_extractor import extract_pdf
 from backend.paths import EXTRACTED_DIR, RAW_DIR
@@ -95,6 +96,9 @@ def index_extracted_document(
         idents = list(identifiers_for_document(document))
         db.execute("DELETE FROM identifiers WHERE document_id = ?", (document_id,))
         insert_identifiers(db, idents)
+        mentions = replace_name_mentions_for_document(
+            db, document_id, list(document.get("pages") or [])
+        )
         if owns:
             db.commit()
         return {
@@ -102,6 +106,7 @@ def index_extracted_document(
             "document_id": document_id,
             "chunks": inserted,
             "identifiers": len(idents),
+            "name_mentions": mentions,
         }
     finally:
         if owns:

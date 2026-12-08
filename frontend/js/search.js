@@ -103,6 +103,9 @@
       use_llm: useLlm,
       fast,
     };
+    if (opts.year) {
+      searchBody.year = String(opts.year);
+    }
 
     try {
       // Protocolo: locate direto (paridade). Texto: stream com etapas reais.
