@@ -27,10 +27,11 @@
     "role": "portal_window_note",
     "endpoint": "search",
     "query": "renan costa dos santos",
-    "allow_status": ["found", "ambiguous", "not_found"],
+    "allow_status": ["found", "ambiguous"],
     "must_not_url_substr": ["do_20261126_4205.pdf"],
-    "top_n": 5,
-    "notes": "Portal pode não listar edições antigas no top-50; ainda assim não pode devolver o falso positivo 4205."
+    "min_acts": 3,
+    "top_n": 10,
+    "notes": "Espelho local tem várias citações (ex.: 4099, 3768, 3755); não pode parar em 1 doc nem devolver o falso positivo 4205."
   },
   {
     "id": "LIVE2c",

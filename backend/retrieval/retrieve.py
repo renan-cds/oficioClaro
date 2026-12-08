@@ -66,6 +66,36 @@ def _local_strict_hits(
     ]
 
 
+def _doc_key(item: dict[str, Any]) -> str:
+    doc = (item.get("document_id") or "").strip()
+    if doc:
+        return doc
+    url = (item.get("source_url") or item.get("pdf_url") or "").split("#")[0]
+    return url or (item.get("chunk_id") or "") or str(id(item))
+
+
+def _unique_doc_count(items: list[dict[str, Any]]) -> int:
+    return len({_doc_key(item) for item in items if _doc_key(item)})
+
+
+def _merge_evidences_by_doc(
+    *groups: list[dict[str, Any]], limit: int
+) -> list[dict[str, Any]]:
+    """Une evidências preservando a 1ª ocorrência de cada documento."""
+    merged: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for group in groups:
+        for item in group:
+            key = _doc_key(item)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+            if len(merged) >= limit:
+                return merged
+    return merged
+
+
 def _mirror_hits_as_evidences(
     hits: list[dict[str, Any]], *, limit: int, municipality: str
 ) -> list[dict[str, Any]]:
@@ -73,6 +103,32 @@ def _mirror_hits_as_evidences(
     from backend.ingestion.pmb_search import pmb_hits_as_evidences
 
     return pmb_hits_as_evidences(hits, limit=limit, municipality=municipality)
+
+
+def _evidences_from_mirror(
+    question: str,
+    *,
+    limit: int,
+    municipality: str,
+) -> list[dict[str, Any]]:
+    mirror = scan_extracted_for_query(question, limit=limit)
+    if not mirror:
+        return []
+    evidences = _tag_provenance(
+        _mirror_hits_as_evidences(
+            mirror, limit=limit, municipality=municipality
+        ),
+        "local",
+    )
+    for ev, hit in zip(evidences, mirror[: len(evidences)], strict=False):
+        if hit.get("document_id"):
+            ev["document_id"] = hit["document_id"]
+        if hit.get("page_number") is not None:
+            ev["page_number"] = hit["page_number"]
+        if hit.get("text"):
+            ev["text"] = hit["text"]
+        ev["enriched"] = True
+    return evidences
 
 
 def retrieve(
@@ -197,21 +253,46 @@ def retrieve(
                     "pmb_filter",
                     {"raw": pmb_raw, "after_html_filter": len(ranked)},
                 )
+                target = min(50, max(search_limit, limit, 8))
+                local_ok_early = _local_strict_hits(question, local)
                 if not ranked:
-                    # Preferir espelho local estrito antes do enrich/âncoras (latência).
-                    local_ok_early = _local_strict_hits(question, local)
+                    # Índice FTS costuma cobrir só parte do espelho: completar
+                    # com JSON extraído antes do enrich caro do portal.
                     if local_ok_early:
                         stage(
                             "local_strict_early",
-                            {"hits": len(local_ok_early)},
+                            {
+                                "hits": len(local_ok_early),
+                                "unique_docs": _unique_doc_count(
+                                    local_ok_early
+                                ),
+                            },
                         )
+                    stage("local_mirror_scan")
+                    mirror_ev = _evidences_from_mirror(
+                        question.strip(),
+                        limit=target,
+                        municipality=muni,
+                    )
+                    if mirror_ev:
+                        sources_used.append("local_extracted")
+                        enriched_count = max(enriched_count, len(mirror_ev))
+                        stage(
+                            "local_mirror_scan_done",
+                            {"hits": len(mirror_ev)},
+                        )
+                    merged_local = _merge_evidences_by_doc(
+                        _tag_provenance(local_ok_early, "local"),
+                        mirror_ev,
+                        limit=target,
+                    )
+                    # Atalho só quando já há várias citações reais (não 1 doc).
+                    if _unique_doc_count(merged_local) >= min(target, 5):
                         duration_ms = int(
                             (time.perf_counter() - started) * 1000
                         )
                         return {
-                            "evidences": _tag_provenance(
-                                local_ok_early, "local"
-                            ),
+                            "evidences": merged_local,
                             "local_evidences": local,
                             "sources_used": list(
                                 dict.fromkeys([*sources_used, "pmb_portal"])
@@ -221,14 +302,24 @@ def retrieve(
                             "plan_reason": plan.reason,
                             "pmb_raw_count": pmb_raw,
                             "pmb_after_filter": 0,
-                            "enriched_count": 0,
+                            "enriched_count": enriched_count,
                             "duration_ms": duration_ms,
                             "refusal_reason": None,
                             "local_hit_count": len(local),
                             "stages": stages,
                         }
+                    # Guarda o que já achou; enrich só completa o restante.
+                    if merged_local:
+                        evidences = merged_local
+                        refusal = None
+                        match_policy = POLICY_NAME
                     stage("pmb_enrich")
-                    ranked = enrich_pmb_hits(question.strip(), raw_hits)
+                    ranked = enrich_pmb_hits(
+                        question.strip(),
+                        raw_hits,
+                        max_scan=min(40, max(12, target * 2)),
+                        max_downloads=min(12, target),
+                    )
                     # Âncoras: prenome / token incomum primeiro (não 'santos').
                     if not ranked:
                         for anchor in pick_portal_anchors(question):
@@ -236,13 +327,17 @@ def retrieve(
                             alt = search_pmb_portal(anchor)
                             if alt.get("status") == "ok" and alt.get("hits"):
                                 ranked = enrich_pmb_hits(
-                                    question.strip(), alt["hits"]
+                                    question.strip(),
+                                    alt["hits"],
+                                    max_scan=min(40, max(12, target * 2)),
+                                    max_downloads=min(12, target),
                                 )
                                 pmb_raw = max(pmb_raw, len(alt["hits"]))
                                 if ranked:
                                     break
-                    enriched_count = sum(
-                        1 for h in ranked if h.get("enriched")
+                    enriched_count = max(
+                        enriched_count,
+                        sum(1 for h in ranked if h.get("enriched")),
                     )
                     stage(
                         "pmb_enrich_done",
@@ -269,7 +364,7 @@ def retrieve(
                     pmb_filtered = len(ranked)
                 if ranked:
                     pmb_cap = min(50, max(search_limit, limit, 20))
-                    evidences = _tag_provenance(
+                    pmb_ev = _tag_provenance(
                         pmb_hits_as_evidences(
                             ranked, limit=pmb_cap, municipality=muni
                         ),
@@ -277,7 +372,7 @@ def retrieve(
                     )
                     # preservar document_id/página do enrich
                     for ev, hit in zip(
-                        evidences, ranked[: len(evidences)], strict=False
+                        pmb_ev, ranked[: len(pmb_ev)], strict=False
                     ):
                         if hit.get("document_id"):
                             ev["document_id"] = hit["document_id"]
@@ -285,50 +380,79 @@ def retrieve(
                             ev["page_number"] = hit["page_number"]
                         if hit.get("enriched"):
                             ev["enriched"] = True
+                    # Une portal + o que o espelho já tinha (várias citações).
+                    base_local = evidences or _tag_provenance(
+                        local_ok_early, "local"
+                    )
+                    if not any(
+                        s.get("stage") == "local_mirror_scan_done"
+                        for s in stages
+                    ):
+                        stage("local_mirror_scan")
+                        extra_mirror = _evidences_from_mirror(
+                            question.strip(),
+                            limit=target,
+                            municipality=muni,
+                        )
+                        if extra_mirror:
+                            sources_used.append("local_extracted")
+                            enriched_count = max(
+                                enriched_count, len(extra_mirror)
+                            )
+                            stage(
+                                "local_mirror_scan_done",
+                                {"hits": len(extra_mirror)},
+                            )
+                            base_local = _merge_evidences_by_doc(
+                                base_local, extra_mirror, limit=target
+                            )
+                    evidences = _merge_evidences_by_doc(
+                        base_local, pmb_ev, limit=pmb_cap
+                    )
+                    refusal = None
                 else:
-                    # Portal na janela curta sem match → espelho local estrito.
-                    local_ok = _local_strict_hits(question, local)
+                    # Portal sem match útil → local estrito + espelho extraído.
+                    local_ok = local_ok_early or _local_strict_hits(
+                        question, local
+                    )
                     if local_ok:
-                        evidences = _tag_provenance(local_ok, "local")
-                        refusal = None
-                        match_policy = POLICY_NAME
                         stage(
                             "local_strict_fallback",
                             {"hits": len(local_ok)},
                         )
-                    else:
+                    if not any(
+                        s.get("stage") == "local_mirror_scan_done"
+                        for s in stages
+                    ):
                         stage("local_mirror_scan")
-                        mirror = scan_extracted_for_query(question.strip())
-                        if mirror:
-                            evidences = _tag_provenance(
-                                _mirror_hits_as_evidences(
-                                    mirror,
-                                    limit=max(search_limit, limit),
-                                    municipality=muni,
-                                ),
-                                "local",
-                            )
-                            for ev, hit in zip(
-                                evidences, mirror[: len(evidences)], strict=False
-                            ):
-                                if hit.get("document_id"):
-                                    ev["document_id"] = hit["document_id"]
-                                if hit.get("page_number") is not None:
-                                    ev["page_number"] = hit["page_number"]
-                                if hit.get("text"):
-                                    ev["text"] = hit["text"]
-                                ev["enriched"] = True
+                        mirror_ev = _evidences_from_mirror(
+                            question.strip(),
+                            limit=target,
+                            municipality=muni,
+                        )
+                        if mirror_ev:
                             sources_used.append("local_extracted")
-                            refusal = None
-                            match_policy = POLICY_NAME
-                            enriched_count = len(mirror)
+                            enriched_count = max(
+                                enriched_count, len(mirror_ev)
+                            )
                             stage(
                                 "local_mirror_scan_done",
-                                {"hits": len(mirror)},
+                                {"hits": len(mirror_ev)},
                             )
-                        else:
-                            evidences = []
-                            refusal = "pmb_no_distinctive_match"
+                    else:
+                        mirror_ev = []
+                    evidences = _merge_evidences_by_doc(
+                        _tag_provenance(local_ok, "local"),
+                        mirror_ev,
+                        evidences,
+                        limit=target,
+                    )
+                    if evidences:
+                        refusal = None
+                        match_policy = POLICY_NAME
+                    else:
+                        evidences = []
+                        refusal = "pmb_no_distinctive_match"
                 logger.info(
                     "retrieve phrase q=%r raw=%s filtered=%s enriched=%s ms=%s",
                     question[:80],
