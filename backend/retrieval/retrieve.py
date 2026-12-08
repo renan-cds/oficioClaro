@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from collections.abc import Callable
 from typing import Any
 
@@ -137,6 +138,75 @@ def _evidences_from_mirror(
     return evidences
 
 
+def _run_local_search(
+    plan: QueryPlan,
+    parsed: dict[str, Any],
+    *,
+    search_limit: int,
+    fast_search: bool,
+    search_filters: dict[str, Any],
+    muni: str,
+) -> list[dict[str, Any]]:
+    if plan.kind == QueryKind.PROTOCOL:
+        return locate_as_evidences(
+            plan.query, limit=search_limit, municipality=muni
+        )
+    return search_hybrid(
+        parsed["query"],
+        limit=search_limit,
+        fast_search=fast_search,
+        relax_score_gap=False,
+        **search_filters,
+    )
+
+
+def _parallel_local_and_pmb(
+    question: str,
+    plan: QueryPlan,
+    parsed: dict[str, Any],
+    *,
+    search_limit: int,
+    fast_search: bool,
+    search_filters: dict[str, Any],
+    muni: str,
+    prefetch_pmb: bool,
+    timeout_s: float,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """B5: local FTS/locate e portal PMB em paralelo quando prefetch_pmb."""
+    pmb_payload: dict[str, Any] | None = None
+    local: list[dict[str, Any]] = []
+    wall = max(0.5, timeout_s)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        local_fut = pool.submit(
+            _run_local_search,
+            plan,
+            parsed,
+            search_limit=search_limit,
+            fast_search=fast_search,
+            search_filters=search_filters,
+            muni=muni,
+        )
+        pmb_fut = (
+            pool.submit(search_pmb_portal, question.strip())
+            if prefetch_pmb
+            else None
+        )
+        try:
+            local = local_fut.result(timeout=wall) or []
+        except FuturesTimeoutError:
+            logger.warning("retrieve local_index timeout after %.2fs", wall)
+            local = []
+        if pmb_fut is not None:
+            try:
+                pmb_payload = pmb_fut.result(timeout=max(0.5, wall - 0.1))
+            except FuturesTimeoutError:
+                logger.warning("retrieve pmb_portal timeout after %.2fs", wall)
+                pmb_payload = {"status": "unavailable"}
+            except Exception:  # noqa: BLE001
+                pmb_payload = {"status": "unavailable"}
+    return local, pmb_payload
+
+
 def retrieve(
     question: str,
     *,
@@ -200,19 +270,33 @@ def retrieve(
     enriched_count = 0
     refusal: str | None = None
     match_policy = plan.match_policy
+    prefetch_pmb = pmb_search_enabled() and (
+        plan.kind == QueryKind.PROTOCOL or plan.prefer_pmb
+    )
+    pmb_payload_prefetch: dict[str, Any] | None = None
 
     stage("local_index")
-    if plan.kind == QueryKind.PROTOCOL:
-        local = locate_as_evidences(
-            plan.query, limit=search_limit, municipality=muni
+    if prefetch_pmb:
+        stage("pmb_portal")
+        local, pmb_payload_prefetch = _parallel_local_and_pmb(
+            question,
+            plan,
+            parsed,
+            search_limit=search_limit,
+            fast_search=fast_search,
+            search_filters=search_filters,
+            muni=muni,
+            prefetch_pmb=True,
+            timeout_s=min(remaining(), 20.0),
         )
     else:
-        local = search_hybrid(
-            parsed["query"],
-            limit=search_limit,
+        local = _run_local_search(
+            plan,
+            parsed,
+            search_limit=search_limit,
             fast_search=fast_search,
-            relax_score_gap=False,
-            **search_filters,
+            search_filters=search_filters,
+            muni=muni,
         )
     if local:
         sources_used.append("local_index")
@@ -220,8 +304,7 @@ def retrieve(
 
     # Protocolo: paridade PMB
     if plan.kind == QueryKind.PROTOCOL and pmb_search_enabled():
-        stage("pmb_portal")
-        pmb_payload = search_pmb_portal(question.strip())
+        pmb_payload = pmb_payload_prefetch or search_pmb_portal(question.strip())
         if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
             hits = pmb_payload["hits"]
             pmb_raw = len(hits)
@@ -256,8 +339,11 @@ def retrieve(
             )
         )
         if use_pmb:
-            stage("pmb_portal")
-            pmb_payload = search_pmb_portal(question.strip())
+            if not prefetch_pmb:
+                stage("pmb_portal")
+            pmb_payload = pmb_payload_prefetch
+            if pmb_payload is None:
+                pmb_payload = search_pmb_portal(question.strip())
             if pmb_payload.get("status") == "ok" and pmb_payload.get("hits"):
                 raw_hits = pmb_payload["hits"]
                 pmb_raw = len(raw_hits)
