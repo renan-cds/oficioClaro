@@ -195,11 +195,7 @@ def build_deterministic_response(
         plural = len(acts) != 1
         return {
             "status": "ambiguous" if plural else "found",
-            "answer": (
-                f"{'Foram' if plural else 'Foi'} listado{'s' if plural else ''} "
-                f"{len(acts)} resultado{'s' if plural else ''} do portal oficial da PMB "
-                f"(ordem por relevância ao termo buscado)."
-            ),
+            "answer": "",
             "acts": acts,
             "confidence": "high",
             "refusal_reason": None,

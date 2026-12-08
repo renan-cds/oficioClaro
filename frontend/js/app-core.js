@@ -114,10 +114,11 @@
     const cards = payload.result_cards || [];
     const acts = payload.acts || [];
     const count = cards.length || acts.length;
+    const answer = (payload.answer || "").trim();
     const blocks = [
       `<article class="result result-summary" data-status="${escapeHtml(status)}">
         <p class="result-count">${count} resultado${count === 1 ? "" : "s"}</p>
-        <p class="summary-text">${escapeHtml(payload.answer || "")}</p>
+        ${answer ? `<p class="summary-text">${escapeHtml(answer)}</p>` : ""}
       </article>`,
     ];
     if (!count && status === "not_found") {
