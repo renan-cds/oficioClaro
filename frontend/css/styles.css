@@ -381,7 +381,7 @@ button:disabled {
 .recent-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 0.15rem 0.1rem 0.35rem;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
@@ -389,8 +389,16 @@ button:disabled {
   gap: 0.5rem;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-  max-height: 2.75rem;
+  /* Scroll horizontal sem barra visível (mobile/desktop) */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  max-height: 2.9rem;
+}
+
+.recent-list::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 .recent-item {

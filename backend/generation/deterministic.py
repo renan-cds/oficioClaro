@@ -7,7 +7,13 @@ from typing import Any
 
 from backend.ingestion.metadata import format_edition_display
 from backend.indexing.scope import build_scope_note, partial_corpus_hint
-from backend.retrieval.match_policy import score_hit
+from backend.retrieval.match_policy import (
+    distinctive_tokens,
+    excerpt_from_text,
+    normalize,
+    score_hit,
+    token_in_text,
+)
 from backend.retrieval.query_parse import is_protocol_number_query
 from backend.retrieval.ranking import group_top_evidences, should_return_found
 
@@ -45,14 +51,21 @@ EXPLICIT_ACT_NUMBER_RE = re.compile(
 )
 
 
-def _excerpt(text: str, limit: int = 420) -> str:
-    compact = re.sub(r"\s+", " ", text).strip()
-    if len(compact) <= limit:
-        return compact
-    return compact[: limit - 1].rstrip() + "…"
+def _excerpt_for_query(text: str, query: str, *, limit: int = 420) -> str:
+    """Recorte centrado nas palavras da busca (não no início do PDF/página)."""
+    return excerpt_from_text(text or "", query or "", limit=limit)
 
 
-def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
+def _excerpt_covers_query(excerpt: str, query: str) -> bool:
+    """True se o trecho já contém pelo menos um token distintivo da query."""
+    anchors = distinctive_tokens(query) or []
+    if not anchors:
+        return bool((excerpt or "").strip())
+    blob = normalize(excerpt or "")
+    return any(token_in_text(t, blob) for t in anchors)
+
+
+def _act_from_evidence(item: dict[str, Any], query: str = "") -> dict[str, Any]:
     edition = item.get("edition")
     edition_label = item.get("edition_label")
     page = item.get("page_number")
@@ -64,6 +77,15 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         source_link = f"{base_url}#page={page}"
     else:
         source_link = base_url
+    raw_text = item.get("text") or item.get("excerpt") or ""
+    existing = (item.get("excerpt") or "").strip()
+    # Preferir excerpt já centrado na query; senão recortar do texto completo.
+    if query and existing and _excerpt_covers_query(existing, query):
+        excerpt = _excerpt_for_query(existing, query)
+    elif query and raw_text:
+        excerpt = _excerpt_for_query(raw_text, query)
+    else:
+        excerpt = _excerpt_for_query(raw_text or existing, query)
     return {
         "act_type": item.get("act_type"),
         "act_number": item.get("act_number"),
@@ -74,7 +96,7 @@ def _act_from_evidence(item: dict[str, Any]) -> dict[str, Any]:
         "edition_label": edition_label,
         "page_number": item.get("page_number"),
         "page_count": item.get("page_count"),
-        "excerpt": _excerpt(item.get("text", "")),
+        "excerpt": excerpt,
         "document_id": item.get("document_id"),
         "source_url": source_link,
         "chunk_ids": [item.get("chunk_id")],
@@ -191,7 +213,7 @@ def build_deterministic_response(
     if evidences and all(
         item.get("extraction_method") == "pmb_portal" for item in evidences
     ):
-        acts = [_act_from_evidence(item) for item in evidences[:20]]
+        acts = [_act_from_evidence(item, question) for item in evidences[:20]]
         plural = len(acts) != 1
         return {
             "status": "ambiguous" if plural else "found",
@@ -210,7 +232,7 @@ def build_deterministic_response(
     groups = group_top_evidences(_rescore_evidences(question, evidences))
     # Até 20 citações distintas — nomes aparecem em vários DOs; o antigo teto
     # de 5 descartava hits reais com score FTS menor que o espelho.
-    acts = [_act_from_evidence(item) for item, _score in groups[:20]]
+    acts = [_act_from_evidence(item, question) for item, _score in groups[:20]]
 
     if is_protocol_number_query(question):
         term = question.strip()
@@ -223,7 +245,7 @@ def build_deterministic_response(
             if key in seen_pages:
                 continue
             seen_pages.add(key)
-            protocol_acts.append(_act_from_evidence(item))
+            protocol_acts.append(_act_from_evidence(item, question))
             if len(protocol_acts) >= 12:
                 break
         if not protocol_acts:
