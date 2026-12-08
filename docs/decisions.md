@@ -73,10 +73,13 @@ Registro das decisões da etapa 1. Alternativas consideradas e motivo.
 - **Decisão:** descartar hits abaixo de 15% do melhor score; `found` só com folga ≥3× sobre o segundo grupo.
 - **Motivo:** reduzir ambiguidade da consulta FTS5 em modo OR.
 
-## ADR-013 — Ollama automático quando presente
+## ADR-013 — Ollama opcional; off na Fly free
 
-- **Decisão:** se `127.0.0.1:11434` responder, tentar LLM (variável `OFICIO_CLARO_AUTO_LLM=0` desliga).
-- **Motivo:** usar hardware local sem depender de API paga; fallback determinístico permanece.
+- **Decisão:** na Fly (`shared-cpu-1x` / **2 GB** + `auto_stop_machines`) `OFICIO_CLARO_AUTO_LLM=0`. Busca e atos vêm do motor determinístico + PMB/espelho. Ollama **não** fica “sempre online” nesse plano R$ 0.
+- **Por quê off:** carregar mesmo `tinyllama` compete com FastAPI + PyMuPDF e estoura memória; máquina parada zera o processo; manter `min_machines_running=1` + RAM maior sai do free tier.
+- **Quando ligar:** PC/VPS com **≥16 GB** (`scripts/ia_up.sh`), ou Ollama em **outra máquina** via `OFICIO_CLARO_OLLAMA_URL` + `OFICIO_CLARO_AUTO_LLM=1` e `OFICIO_CLARO_LLM_MODE=polish` (padrão recomendado) ou `full`.
+- **Papel do LLM:** só reescrever texto (`polish`) ou JSON estruturado (`full`) **depois** das evidências — nunca “achar” documento no lugar do FTS/PMB.
+- **Health:** `/api/health` expõe `ollama` + `ollama_detail.reason`.
 
 ## ADR-014 — Embeddings condicionais
 

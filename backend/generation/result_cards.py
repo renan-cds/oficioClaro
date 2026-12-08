@@ -47,6 +47,12 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         if act.get("mirror_source") == "pmb_portal" or act_type == "pmb_hit"
         else "local"
     )
+    if act.get("enriched") or act.get("enrichment_source") == "local_extracted":
+        badge = "Espelho (PDF/texto)"
+    elif provenance == "pmb":
+        badge = "Portal PMB"
+    else:
+        badge = "Espelho local"
     return {
         "title": title,
         "category": act_type,
@@ -64,5 +70,5 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         "page_number": page,
         "pdf_mirrored": mirrored,
         "provenance": provenance,
-        "source_badge": "Portal PMB" if provenance == "pmb" else "Espelho local",
+        "source_badge": badge,
     }

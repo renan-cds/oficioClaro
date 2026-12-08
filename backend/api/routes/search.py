@@ -11,7 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from backend.generation.ai_orchestrator import generate_search_response
-from backend.generation.llm import ollama_available
+from backend.generation.llm import ollama_status
 from backend.generation.result_cards import act_to_result_card
 from backend.retrieval.locate import build_locate_response
 from backend.retrieval.query_router import QueryKind, classify
@@ -60,10 +60,12 @@ class SearchResponse(BaseModel):
 
 @router.get("/health")
 def health() -> dict[str, Any]:
+    ollama = ollama_status()
     return {
         "status": "ok",
         "service": "oficio-claro",
-        "ollama": ollama_available(),
+        "ollama": ollama["available"],
+        "ollama_detail": ollama,
         "cost": "R$ 0,00",
     }
 
