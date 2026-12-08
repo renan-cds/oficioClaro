@@ -9,6 +9,9 @@ from typing import Any
 from backend.indexing.database import connect, db_path
 
 WHITESPACE_RE = re.compile(r"\s+")
+# Trechos centrados na query usam reticências tipográficas; sem removê-las
+# o match excerpt⊆chunk falha e a UI fica sem cards apesar do BM25 achar hits.
+ELLIPSIS_EDGE_RE = re.compile(r"^(?:\.\.\.|…)+|(?:\.\.\.|…)+$")
 
 
 class ValidationError(ValueError):
@@ -17,6 +20,36 @@ class ValidationError(ValueError):
 
 def _norm(text: str) -> str:
     return WHITESPACE_RE.sub(" ", (text or "")).strip()
+
+
+def _excerpt_core(text: str) -> str:
+    """Remove reticências de borda usadas só na UI (não existem no chunk)."""
+    core = _norm(text)
+    while True:
+        stripped = ELLIPSIS_EDGE_RE.sub("", core).strip()
+        if stripped == core:
+            return core
+        core = stripped
+
+
+def _excerpt_matches_chunk(excerpt: str, chunk_text: str) -> bool:
+    excerpt_norm = _excerpt_core(excerpt)
+    chunk_norm = _norm(chunk_text)
+    if not excerpt_norm or not chunk_norm:
+        return False
+    if (
+        excerpt_norm[:80] in chunk_norm
+        or chunk_norm[:80] in excerpt_norm
+        or excerpt_norm in chunk_norm
+        or chunk_norm in excerpt_norm
+    ):
+        return True
+    # Recorte pode cortar no meio da palavra (offset antigo); tenta núcleo interno.
+    if len(excerpt_norm) >= 40:
+        mid = excerpt_norm[10:-10] if len(excerpt_norm) > 40 else excerpt_norm
+        if len(mid) >= 24 and mid in chunk_norm:
+            return True
+    return False
 
 
 def _get_document(conn: sqlite3.Connection, document_id: str) -> sqlite3.Row | None:
@@ -122,8 +155,10 @@ def validate_act(
             raise ValidationError("excerpt obrigatório")
 
         matched_chunk = None
-        excerpt_norm = _norm(excerpt)
-        for chunk_id in chunk_ids:
+        real_chunk_ids = [
+            cid for cid in chunk_ids if cid and not str(cid).startswith("pmb|")
+        ]
+        for chunk_id in real_chunk_ids:
             chunk = _get_chunk(db, chunk_id)
             if chunk is None:
                 raise ValidationError(f"chunk_id inexistente: {chunk_id}")
@@ -135,14 +170,19 @@ def validate_act(
                 raise ValidationError(
                     f"chunk {chunk_id} não pertence à página {page_number}"
                 )
-            chunk_norm = _norm(chunk["text"])
-            if (
-                excerpt_norm[:80] in chunk_norm
-                or chunk_norm[:80] in excerpt_norm
-                or excerpt_norm in chunk_norm
-                or chunk_norm in excerpt_norm
-            ):
+            if _excerpt_matches_chunk(excerpt, chunk["text"]):
                 matched_chunk = chunk
+
+        # Espelho local pode chegar sem chunk_id FTS; resolve pela página.
+        if matched_chunk is None and not real_chunk_ids:
+            page_chunks = db.execute(
+                "SELECT * FROM chunks WHERE document_id = ? AND page_number = ?",
+                (document_id, page_number),
+            ).fetchall()
+            for chunk in page_chunks:
+                if _excerpt_matches_chunk(excerpt, chunk["text"]):
+                    matched_chunk = chunk
+                    break
 
         if matched_chunk is None:
             raise ValidationError("trecho citado não corresponde aos chunks informados")
@@ -167,6 +207,8 @@ def validate_act(
         ]
         validated["edition"] = doc_edition
         validated["edition_label"] = doc_label
+        if matched_chunk is not None and matched_chunk["chunk_id"]:
+            validated["chunk_ids"] = [matched_chunk["chunk_id"]]
         return validated
     finally:
         if owns_conn:

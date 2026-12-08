@@ -187,12 +187,30 @@ def classify_token(token: str) -> str:
     return "DISTINCTIVE"
 
 
+def _normalize_index_map(text: str) -> tuple[str, list[int]]:
+    """
+    Normaliza como `normalize`, mas devolve mapa índice_norm → índice_original.
+    Evita centrar o excerpt no offset errado quando há acentos (exoneração vs
+    exoneracao) — o bug cortava no meio da palavra e a validação rejeitava o ato.
+    """
+    norm_chars: list[str] = []
+    index_map: list[int] = []
+    for i, ch in enumerate(text or ""):
+        for part in unicodedata.normalize("NFD", ch):
+            if unicodedata.category(part) == "Mn":
+                continue
+            norm_chars.append(part.lower())
+            index_map.append(i)
+            break
+    return "".join(norm_chars), index_map
+
+
 def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
     """Recorte centrado no token distintivo mais longo (ex. sobrenome)."""
     compact = re.sub(r"\s+", " ", (text or "")).strip()
     if len(compact) <= limit:
         return compact
-    lower = normalize(compact)
+    lower, index_map = _normalize_index_map(compact)
     anchors = distinctive_tokens(query) or query_tokens(query)
     # Preferir âncora longa para não centrar em 'ana' dentro de outros nomes.
     ordered = sorted(anchors, key=len, reverse=True)
@@ -202,15 +220,26 @@ def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
             rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", lower
         )
         if match:
-            pos = match.start()
+            # Converte offset no texto normalizado → posição no compact original.
+            pos = index_map[match.start()] if match.start() < len(index_map) else match.start()
             break
     if pos < 0:
         return compact[: limit - 1].rstrip() + "…"
     start = max(0, pos - limit // 4)
-    snippet = compact[start : start + limit].strip()
+    # Alinha ao início de palavra para o núcleo do excerpt existir no chunk.
+    if start > 0:
+        sp = compact.rfind(" ", 0, start + 1)
+        if sp >= max(0, start - 40):
+            start = sp + 1
+    end = min(len(compact), start + limit)
+    if end < len(compact):
+        sp = compact.find(" ", end - 1)
+        if sp != -1 and sp <= end + 40:
+            end = sp
+    snippet = compact[start:end].strip()
     if start > 0:
         snippet = "…" + snippet
-    if start + limit < len(compact):
+    if end < len(compact):
         snippet = snippet.rstrip() + "…"
     return snippet
 
