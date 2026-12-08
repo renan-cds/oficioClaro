@@ -723,13 +723,72 @@ button:disabled {
     transform: translateY(0);
   }
 }
-/* Pesquisa de adoção / pagamento */
-.feedback-panel {
-  margin: 1.25rem 0 0.5rem;
-  padding: 1rem 1.1rem 1.15rem;
-  border: 1px solid var(--line);
+/* Pesquisa de adoção / pagamento — botão sempre visível */
+.feedback-fab {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 40;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 1.15rem;
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--leaf-dark);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+}
+
+.feedback-fab[data-answered="1"] {
+  background: var(--success);
+}
+
+.feedback-fab:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 3px;
+}
+
+.feedback-sheet {
+  border: 0;
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--paper) 88%, #fff);
+  padding: 0;
+  width: min(24rem, calc(100vw - 1.5rem));
+  max-height: min(90vh, 40rem);
+  overflow: auto;
+  box-shadow: var(--shadow);
+}
+
+.feedback-sheet::backdrop {
+  background: rgba(31, 22, 53, 0.45);
+}
+
+.feedback-sheet-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.65rem 0.75rem 0;
+}
+
+.feedback-sheet-close {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0.25rem 0.4rem;
+}
+
+.feedback-panel {
+  margin: 0;
+  padding: 0.35rem 1.1rem 1.15rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .feedback-kicker {

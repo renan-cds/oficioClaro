@@ -1,7 +1,7 @@
 /**
  * Pesquisa de adoção / disposição a pagar.
+ * Botão "Feedback" sempre visível; formulário em dialog.
  * Trava: localStorage + cookie no servidor (1 resposta por visitante).
- * Confirmação via <dialog> antes de enviar.
  */
 (function () {
   const STORAGE_KEY = "oficio_claro_feedback_v1";
@@ -94,6 +94,7 @@
     const doneBlock = panel.querySelector(".feedback-done");
 
     function refreshSubmit() {
+      if (!submitBtn) return;
       submitBtn.disabled = state.adopt_daily === null || state.would_pay === null;
     }
 
@@ -101,6 +102,8 @@
       if (formBlock) formBlock.hidden = true;
       if (doneBlock) doneBlock.hidden = false;
       panel.dataset.state = "done";
+      const fab = document.getElementById("feedback-open");
+      if (fab) fab.dataset.answered = "1";
     }
 
     function showForm() {
@@ -123,7 +126,7 @@
       });
     });
 
-    submitBtn.addEventListener("click", async () => {
+    submitBtn?.addEventListener("click", async () => {
       if (submitBtn.disabled || panel.dataset.state === "done") return;
       if (state.adopt_daily === null || state.would_pay === null) return;
 
@@ -195,21 +198,18 @@
     return { showDone, showForm };
   }
 
-  async function syncStatus(panels, apis) {
+  async function syncStatus(apis) {
     const local = readLocalDone();
     if (local?.answered) {
       apis.forEach((api) => api.showDone());
-      panels.forEach((p) => {
-        p.hidden = false;
-      });
-      return;
+      return true;
     }
     try {
       const res = await fetch(
         `/api/feedback/status?client_id=${encodeURIComponent(getClientId())}`,
         { credentials: "same-origin", headers: { Accept: "application/json" } }
       );
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const data = await res.json();
       if (data.client_id) {
         try {
@@ -224,53 +224,57 @@
           would_pay: data.would_pay,
         });
         apis.forEach((api) => api.showDone());
-        panels.forEach((p) => {
-          p.hidden = false;
-        });
+        return true;
       }
     } catch {
       /* offline / pages demo */
     }
+    return false;
   }
 
-  function revealAfterResults(panels) {
-    const reveal = () => {
-      const local = readLocalDone();
-      panels.forEach((p) => {
-        // Mostra após haver busca/resultados, ou se já respondeu.
-        const host =
-          p.closest(".app-wide") ||
-          p.closest("#screen-results") ||
-          document;
-        const results =
-          host.querySelector("#results, #results-mobile, .results") ||
-          document.getElementById("results");
-        const hasResults = results && results.innerHTML.trim().length > 0;
-        if (local?.answered || hasResults || p.dataset.state === "done") {
-          p.hidden = false;
-        }
-      });
-    };
+  function openSheet(sheet) {
+    if (!sheet) return;
+    if (typeof sheet.showModal === "function") {
+      if (!sheet.open) sheet.showModal();
+    } else {
+      sheet.setAttribute("open", "");
+    }
+  }
 
-    ["results", "results-mobile"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
-      const obs = new MutationObserver(reveal);
-      obs.observe(el, { childList: true, subtree: true });
-    });
-    reveal();
+  function closeSheet(sheet) {
+    if (!sheet) return;
+    if (typeof sheet.close === "function") {
+      if (sheet.open) sheet.close();
+    } else {
+      sheet.removeAttribute("open");
+    }
   }
 
   function init() {
-    // Demo estática (GitHub Pages) não tem API — não mostra a pesquisa.
     if (window.OficioClaroSearch?.preferStaticMode?.()) return;
+
+    const fab = document.getElementById("feedback-open");
+    const sheet = document.getElementById("feedback-sheet");
     const panels = Array.from(document.querySelectorAll("[data-feedback-panel]"));
-    if (!panels.length) return;
+    if (!fab || !sheet || !panels.length) return;
+
+    fab.hidden = false;
+
     const apis = panels.map((panel) => {
       panel.innerHTML = panelHtml();
       return bindPanel(panel);
     });
-    syncStatus(panels, apis).finally(() => revealAfterResults(panels));
+
+    fab.addEventListener("click", () => openSheet(sheet));
+    sheet.querySelectorAll("[data-feedback-close]").forEach((btn) => {
+      btn.addEventListener("click", () => closeSheet(sheet));
+    });
+    sheet.addEventListener("click", (event) => {
+      // Clique no backdrop (o próprio dialog) fecha.
+      if (event.target === sheet) closeSheet(sheet);
+    });
+
+    syncStatus(apis);
   }
 
   if (document.readyState === "loading") {
