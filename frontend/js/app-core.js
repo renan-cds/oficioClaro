@@ -49,7 +49,21 @@
     if (cardOrAct.edition != null) {
       return `Edição ${escapeHtml(cardOrAct.edition)}`;
     }
-    return "Diário Oficial";
+    return "";
+  }
+
+  function pdfFilename(card) {
+    const raw =
+      card.official_url || card.source_url || card.download_url || card.viewer_url || "";
+    const path = String(raw).split("?")[0].split("#")[0];
+    const name = path.split("/").pop() || "";
+    return name.toLowerCase().endsWith(".pdf") ? name : "";
+  }
+
+  function cardMetaParts(card) {
+    return [card.publication_date, editionLabel(card), card.page_label]
+      .map((part) => String(part || "").trim())
+      .filter(Boolean);
   }
 
   function renderProcessStepsHtml(activeIndex, activeHint) {
@@ -77,34 +91,60 @@
     const mirrored =
       card.pdf_mirrored === true || (card.pdf_mirrored === undefined && pdfUrl.includes("/api/pdf/"));
     const viewer = card.viewer_url || pdfUrl;
-    const extra =
-      opts.layout === "mobile"
-        ? ` data-card-title="${escapeHtml(card.title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(card.snippet || "")}" data-card-mirrored="${mirrored ? "1" : "0"}"`
+    const title = card.title || "Documento";
+    const snippet = card.snippet || "";
+    const meta = cardMetaParts(card);
+    const metaHtml = meta
+      .map((part, i) => {
+        const text = i === 0 ? escapeHtml(part) : `· ${escapeHtml(part)}`;
+        return `<span class="card-meta-part">${text}</span>`;
+      })
+      .join(" ");
+    const badge = card.source_badge
+      ? `<span class="card-badge ${card.provenance === "pmb" ? "tag-pmb" : "tag-local"}">${escapeHtml(card.source_badge)}</span>`
+      : "";
+    const file = pdfFilename(card);
+    const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${escapeHtml(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}"`;
+    const hint =
+      card.pdf_mirrored === false && card.official_url
+        ? `<p class="hint">PDF ainda não espelhado — download depende do portal.</p>`
         : "";
+
+    // Mobile (B): lista compacta — identidade + trecho + atalho PDF
+    if (opts.layout === "mobile") {
+      return `
+      <article class="result-card result-row"${extra}>
+        <div class="card-row-main">
+          <div class="card-row-head">
+            <h2>${escapeHtml(title)}</h2>
+            ${metaHtml ? `<p class="card-meta-line">${metaHtml}</p>` : ""}
+          </div>
+          ${snippet ? `<p class="card-snippet">${escapeHtml(snippet)}</p>` : ""}
+        </div>
+        <a class="card-link card-link-pdf" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">PDF</a>
+        ${hint}
+      </article>`;
+    }
+
+    // Desktop (A): card limpo — título, meta, trecho, CTA principal
     return `
-      <article class="result-card"${extra}>
-        <h2>${escapeHtml(card.title)}</h2>
-        <div class="card-tags">
-          <span class="tag">${escapeHtml(card.category || "DOM")}</span>
-          ${
-            card.source_badge
-              ? `<span class="tag ${card.provenance === "pmb" ? "tag-pmb" : "tag-local"}">${escapeHtml(card.source_badge)}</span>`
-              : ""
-          }
-          ${card.publication_date ? `<span class="tag muted">${escapeHtml(card.publication_date)}</span>` : ""}
-          ${card.page_label ? `<span class="tag muted">${escapeHtml(card.page_label)}</span>` : ""}
+      <article class="result-card result-card-clean"${extra}>
+        <div class="card-top">
+          <div class="card-identity">
+            <h2>${escapeHtml(title)}</h2>
+            ${metaHtml ? `<p class="card-meta-line">${metaHtml}</p>` : ""}
+          </div>
+          ${badge}
         </div>
-        <p class="card-snippet">${escapeHtml(card.snippet || "")}</p>
-        <p class="card-meta">${editionLabel(card)}</p>
+        ${snippet ? `<p class="card-snippet">${escapeHtml(snippet)}</p>` : ""}
         <div class="card-actions">
-          <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">
-            ${opts.layout === "mobile" ? "Ver documento" : "Abrir na página"}
-          </a>
-          <a class="card-link secondary" href="${escapeHtml(downloadUrl)}${downloadUrl.includes("?") ? "" : (downloadUrl.includes("/api/pdf/") ? "?download=1" : "")}" target="_blank" rel="noopener noreferrer" download>
-            Baixar PDF
-          </a>
+          ${file ? `<span class="card-filename">${escapeHtml(file)}</span>` : `<span class="card-filename"></span>`}
+          <div class="card-ctas">
+            <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+            <a class="card-link secondary" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer" download>Baixar</a>
+          </div>
         </div>
-        ${card.pdf_mirrored === false && card.official_url ? `<p class="hint">PDF ainda não espelhado no servidor — download depende do portal PMB.</p>` : ""}
+        ${hint}
       </article>
     `;
   }

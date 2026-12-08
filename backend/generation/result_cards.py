@@ -13,9 +13,11 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     number = (act.get("act_number") or "").strip()
     if act_type == "pmb_hit" and (act.get("title") or "").strip():
         title = str(act.get("title")).strip()
-        act_type = "Publicação DOM"
+        act_type = "Publicação"
+    elif number:
+        title = f"{act_type} nº {number}"
     else:
-        title = " ".join(part for part in (act_type, number) if part)
+        title = act_type or (act.get("title") or "").strip()
     if not title:
         title = "Ato no Diário Oficial"
 
@@ -48,11 +50,11 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         else "local"
     )
     if act.get("enriched") or act.get("enrichment_source") == "local_extracted":
-        badge = "Espelho (PDF/texto)"
+        badge = "Espelho"
     elif provenance == "pmb":
-        badge = "Portal PMB"
+        badge = "Portal"
     else:
-        badge = "Espelho local"
+        badge = "Espelho"
     return {
         "title": title,
         "category": act_type,
