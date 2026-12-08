@@ -74,3 +74,10 @@ def test_mirror_scan_returns_multiple_renan_docs(tmp_path, monkeypatch):
     assert "dom_20231007_3755" in ids
     assert "dom_other_noise" not in ids
     assert len(hits) >= 3
+
+    exo = scan_extracted_for_query(
+        "exoneração renan costa dos santos", limit=10
+    )
+    exo_ids = {h["document_id"] for h in exo}
+    assert exo_ids == {"dom_20260228_4099"}
+    assert len(exo) == 1

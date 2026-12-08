@@ -16,6 +16,7 @@ from backend.retrieval.match_policy import (
     distinctive_tokens,
     normalize,
     pick_portal_anchors,
+    query_generic_tokens,
     score_hit,
     text_matches_policy,
 )
@@ -273,9 +274,14 @@ def retrieve(
                             },
                         )
                     stage("local_mirror_scan")
+                    mirror_limit = (
+                        min(target, 3)
+                        if query_generic_tokens(question)
+                        else target
+                    )
                     mirror_ev = _evidences_from_mirror(
                         question.strip(),
-                        limit=target,
+                        limit=mirror_limit,
                         municipality=muni,
                     )
                     if mirror_ev:
