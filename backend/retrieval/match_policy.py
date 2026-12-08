@@ -153,8 +153,16 @@ def pick_portal_anchors(question: str) -> list[str]:
     for token in ranked:
         if len(token) < 4:
             continue
+        # Nunca começar por sobrenome comum (santos/silva/costa): polui o top-50.
+        if not out and token in COMMON_NAME_TOKENS:
+            continue
         if token not in out:
             out.append(token)
+    # Se só sobrou comum, aí sim usa (melhor que nada).
+    if not out:
+        for token in ranked:
+            if len(token) >= 4 and token not in out:
+                out.append(token)
     # Também tenta "prenome + último distintivo" (renan santos) se houver ≥2.
     if len(tokens) >= 2:
         pair = f"{tokens[0]} {tokens[-1]}"

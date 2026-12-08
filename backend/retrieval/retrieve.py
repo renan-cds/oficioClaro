@@ -290,10 +290,19 @@ def retrieve(
                         mirror_ev,
                         limit=target,
                     )
-                    # Atalho só quando já há várias citações reais (não 1 doc).
-                    if _unique_doc_count(merged_local) >= min(target, 5):
+                    # Espelho já confirmou (1 ato com exoneração OU várias
+                    # citações do nome). Não cair no enrich/download — estoura
+                    # timeout e apaga o que já tínhamos.
+                    if merged_local:
                         duration_ms = int(
                             (time.perf_counter() - started) * 1000
+                        )
+                        stage(
+                            "local_mirror_return",
+                            {
+                                "hits": len(merged_local),
+                                "unique_docs": _unique_doc_count(merged_local),
+                            },
                         )
                         return {
                             "evidences": merged_local,
@@ -312,11 +321,6 @@ def retrieve(
                             "local_hit_count": len(local),
                             "stages": stages,
                         }
-                    # Guarda o que já achou; enrich só completa o restante.
-                    if merged_local:
-                        evidences = merged_local
-                        refusal = None
-                        match_policy = POLICY_NAME
                     stage("pmb_enrich")
                     ranked = enrich_pmb_hits(
                         question.strip(),
