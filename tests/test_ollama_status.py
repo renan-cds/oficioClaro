@@ -29,5 +29,7 @@ def test_ollama_url_env(monkeypatch):
 
 def test_fts_query_uses_near_for_names():
     q = _fts_query("renan costa dos santos")
-    assert "NEAR/20" in q
+    # FTS5: NEAR(token token …, N) — não NEAR/N (isso quebra o MATCH).
+    assert "NEAR(" in q
+    assert ", 20)" in q
     assert "OR" in q

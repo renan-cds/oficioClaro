@@ -144,13 +144,11 @@ def _fts_query(question: str) -> str:
         useful.append(f'"{cleaned}"' if " " in cleaned else cleaned)
     if not useful:
         return ""
-    # OR aumenta recall; NEAR prioriza nome/frase com tokens próximos (FTS5).
-    if len(useful) >= 3:
-        near = " NEAR/20 ".join(useful[:6])
-        return f"({near}) OR ({' OR '.join(useful)})"
-    if len(useful) == 2:
-        near = " NEAR/20 ".join(useful)
-        return f"({near}) OR ({' OR '.join(useful)})"
+    # OR aumenta recall; NEAR prioriza nome/frase com tokens próximos.
+    # Sintaxe FTS5: NEAR(token token …, N) — NEAR/N é inválido e quebra o MATCH.
+    if len(useful) >= 2:
+        near_terms = " ".join(useful[:6])
+        return f"(NEAR({near_terms}, 20)) OR ({' OR '.join(useful)})"
     return " OR ".join(useful)
 
 
