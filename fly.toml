@@ -12,6 +12,8 @@ primary_region = "gru"
   OFICIO_CLARO_LLM_MODE = "off"
   OFICIO_CLARO_STAGE2 = "auto"
   OFICIO_LOCAL_MIRROR_SCAN = "1"
+  # Reescrita de chat: determinística sempre; Groq se GROQ_API_KEY estiver no secret.
+  OFICIO_GROQ_REWRITE = "1"
   PORT = "8080"
 
 [http_service]

@@ -158,7 +158,16 @@
     const acts = payload.acts || [];
     const count = cards.length || acts.length;
     const answer = (payload.answer || "").trim();
-    const q = ((opts && opts.query) || payload.query || "").trim();
+    const resolved = (payload.query_resolved || "").trim();
+    const original = (payload.query_original || (opts && opts.query) || "").trim();
+    const q = resolved || original || ((opts && opts.query) || payload.query || "").trim();
+    const rewriteNote =
+      payload.rewrite_method &&
+      payload.rewrite_method !== "identity" &&
+      resolved &&
+      resolved.toLowerCase() !== original.toLowerCase()
+        ? `<p class="rewrite-note">Buscando por: <strong>${escapeHtml(resolved)}</strong></p>`
+        : "";
     const personLink =
       count > 0 && q && q.split(/\s+/).length >= 2
         ? `<p class="timeline-link"><a href="/api/person?q=${encodeURIComponent(q)}&limit=50" target="_blank" rel="noopener noreferrer">Ver todas as menções</a></p>`
@@ -166,6 +175,7 @@
     const blocks = [
       `<article class="result result-summary" data-status="${escapeHtml(status)}">
         <p class="result-count">${count} resultado${count === 1 ? "" : "s"}</p>
+        ${rewriteNote}
         ${answer ? `<p class="summary-text">${escapeHtml(answer)}</p>` : ""}
         ${personLink}
       </article>`,

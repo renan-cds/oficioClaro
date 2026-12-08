@@ -701,6 +701,17 @@ button:disabled {
   color: var(--leaf-dark);
 }
 
+.rewrite-note {
+  margin: 0 0 0.45rem;
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
+.rewrite-note strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
 .footer {
   width: min(1040px, calc(100% - 2rem));
   margin: 0 auto 2rem;
