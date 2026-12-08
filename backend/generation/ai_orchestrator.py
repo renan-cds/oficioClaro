@@ -64,6 +64,7 @@ def generate_search_response(
         on_stage=on_stage,
     )
     evidences = bag["evidences"]
+    resolved_q = (bag.get("query_resolved") or question).strip()
     pmb_mode = "pmb_portal" in bag.get("sources_used", [])
     # Recuperação é sempre determinística; Ollama só polishes/reescreve texto.
     # Na Fly: AUTO_LLM=0 (2GB + auto-stop). Em PC/VPS ≥16GB: AUTO_LLM=1 + LLM_MODE=polish.
@@ -74,7 +75,17 @@ def generate_search_response(
     if force_llm is True and mode_pref == "off":
         mode_pref = "polish"
 
-    base = build_deterministic_response(question, evidences)
+    # Matching/excerpt usam a query já limpa (chat → termos).
+    base = build_deterministic_response(resolved_q, evidences)
+    # Recusas semânticas (vaga / município / interno) olham a frase original do usuário.
+    if not (base.get("acts") or []):
+        orig_gate = build_deterministic_response(question, [])
+        if orig_gate.get("refusal_reason") in {
+            "vague_query",
+            "wrong_municipality",
+            "out_of_scope_internal",
+        }:
+            base = orig_gate
     mode = "deterministic"
     raw = base
 
@@ -119,6 +130,9 @@ def generate_search_response(
     validated["duration_ms"] = bag.get("duration_ms")
     validated["stages"] = bag.get("stages") or []
     validated["enriched_count"] = bag.get("enriched_count") or 0
+    validated["query_original"] = bag.get("query_original") or question
+    validated["query_resolved"] = resolved_q
+    validated["rewrite_method"] = bag.get("rewrite_method") or "identity"
 
     # Recusas semânticas do determinístico sempre vencem (F5: ofício interno).
     # Em CI o portal PMB costuma estar indisponível e senão virava pmb_unavailable.
@@ -145,7 +159,7 @@ def generate_search_response(
         validated["refusal_reason"] = "pmb_no_distinctive_match"
         validated["answer"] = (
             f"O portal da PMB não devolveu nenhum trecho com todos os termos "
-            f"identificadores de “{question.strip()}” (evitamos mostrar homônimos). "
+            f"identificadores de “{resolved_q}” (evitamos mostrar homônimos). "
             "Confira a grafia do nome ou busque no site oficial do DOM."
         )
     elif pmb_mode and mode == "deterministic":

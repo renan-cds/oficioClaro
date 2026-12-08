@@ -25,6 +25,7 @@ from backend.retrieval.match_policy import (
 from backend.retrieval.pmb_augment import pmb_search_enabled, rank_pmb_hits
 from backend.retrieval.pmb_enrich import enrich_pmb_hits
 from backend.retrieval.query_parse import effective_search_limit, parse_query_filters
+from backend.retrieval.query_rewrite import rewrite_query
 from backend.retrieval.query_router import QueryKind, QueryPlan, classify
 
 logger = logging.getLogger(__name__)
@@ -243,6 +244,18 @@ def retrieve(
     def remaining() -> float:
         return deadline - time.perf_counter()
 
+    original_question = (question or "").strip()
+    rewritten = rewrite_query(original_question)
+    question = rewritten.query
+    stage(
+        "rewrite",
+        {
+            "method": rewritten.method,
+            "changed": rewritten.changed,
+            "query": question,
+        },
+    )
+
     plan = plan or classify(question)
     stage("classify", {"kind": plan.kind.value, "reason": plan.reason})
     parsed = parse_query_filters(
@@ -420,6 +433,9 @@ def retrieve(
                             "refusal_reason": None,
                             "local_hit_count": len(local),
                             "stages": stages,
+                            "query_original": original_question,
+                            "query_resolved": question,
+                            "rewrite_method": rewritten.method,
                         }
                     if remaining() < 6:
                         stage(
@@ -605,4 +621,7 @@ def retrieve(
         "refusal_reason": refusal,
         "local_hit_count": len(local),
         "stages": stages,
+        "query_original": original_question,
+        "query_resolved": question,
+        "rewrite_method": rewritten.method,
     }

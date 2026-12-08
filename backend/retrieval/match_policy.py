@@ -84,14 +84,17 @@ def match_strict() -> bool:
 def normalize(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text or "")
     stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    return re.sub(r"\s+", " ", stripped).strip().lower()
+    # Pontuação de frase fora; mantém / e . internos de atos (11.579/2017).
+    stripped = re.sub(r"[^\w\s/.-]+", " ", stripped)
+    stripped = re.sub(r"\s+", " ", stripped).strip().lower()
+    return stripped
 
 
 def query_tokens(question: str) -> list[str]:
     return [
-        w
+        w.strip(".-")
         for w in normalize(question).split()
-        if len(w) > 2 and w not in STOPWORDS
+        if len(w.strip(".-")) > 2 and w.strip(".-") not in STOPWORDS
     ]
 
 

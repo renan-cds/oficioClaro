@@ -67,6 +67,9 @@ class SearchResponse(BaseModel):
     duration_ms: int | None = None
     stages: list[dict[str, Any]] = Field(default_factory=list)
     enriched_count: int = 0
+    query_original: str | None = None
+    query_resolved: str | None = None
+    rewrite_method: str | None = None
 
 
 @router.get("/person")
@@ -95,6 +98,9 @@ def health() -> dict[str, Any]:
         "service": "oficio-claro",
         "ollama": ollama["available"],
         "ollama_detail": ollama,
+        "groq_rewrite": bool((os.getenv("GROQ_API_KEY") or "").strip())
+        and os.getenv("OFICIO_GROQ_REWRITE", "1").strip().lower()
+        not in ("0", "false", "no"),
         "cost": "R$ 0,00",
     }
 
@@ -151,6 +157,9 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
         duration_ms=validated.get("duration_ms"),
         stages=list(validated.get("stages") or []),
         enriched_count=int(validated.get("enriched_count") or 0),
+        query_original=validated.get("query_original"),
+        query_resolved=validated.get("query_resolved"),
+        rewrite_method=validated.get("rewrite_method"),
     )
     if on_stage is None and response.status in {"found", "ambiguous", "not_found"}:
         cache_set(cache_key, response.model_dump())

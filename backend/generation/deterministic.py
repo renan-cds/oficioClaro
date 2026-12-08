@@ -33,7 +33,8 @@ def _rescore_evidences(
     return out
 
 VAGUE_RE = re.compile(
-    r"^(preciso daquela|aquela publicação|me ajuda|documento antigo)\b",
+    r"(preciso daquela|daquela publicação|aquela publicação|me ajuda|"
+    r"documento antigo|publicação antiga)\b",
     re.IGNORECASE,
 )
 INTERNAL_RE = re.compile(
