@@ -75,6 +75,9 @@ def _check_search(base: str, case: dict) -> list[str]:
 
     acts = payload.get("acts") or []
     top_n = int(case.get("top_n") or 5)
+    min_acts = case.get("min_acts")
+    if min_acts is not None and len(acts) < int(min_acts):
+        errors.append(f"acts={len(acts)} expected>={min_acts}")
     top = acts[:top_n]
     urls = " ".join(a.get("source_url") or "" for a in top)
     excerpts = " ".join(

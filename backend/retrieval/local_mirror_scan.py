@@ -32,34 +32,40 @@ def mirror_scan_enabled() -> bool:
 def scan_extracted_for_query(
     query: str,
     *,
-    max_docs: int = 60,
+    max_docs: int = 500,
+    limit: int = 20,
 ) -> list[dict[str, Any]]:
     """
     Percorre JSONs em data/extracted procurando página que case a política.
     Usa o primeiro token distintivo como pré-filtro barato (ex.: 'renan').
+
+    Cobre documentos já extraídos mas ainda fora do índice FTS — crítico para
+    devolver várias citações do mesmo nome.
     """
     if not mirror_scan_enabled():
         return []
     tokens = distinctive_tokens(query)
     if not tokens:
         return []
+    want = max(1, min(50, limit))
     # Pré-filtro: token menos comum / mais curto entre os raros — preferir o 1º (prenome).
     needle = tokens[0].encode("utf-8")
     hits: list[dict[str, Any]] = []
     paths = sorted(EXTRACTED_DIR.glob("dom_*.json"), reverse=True)
     scanned = 0
+    needle_hits = 0
     for path in paths:
-        if scanned >= max_docs * 8:
+        if scanned >= max(max_docs * 4, 2000):
             break
         try:
             raw = path.read_bytes()
         except OSError:
             continue
-        if needle not in raw.lower() and needle not in raw:
-            # acentuação: tenta decodificar só se passar tamanho razoável
-            continue
         scanned += 1
-        if scanned > max_docs * 3:
+        if needle not in raw.lower() and needle not in raw:
+            continue
+        needle_hits += 1
+        if needle_hits > max_docs:
             break
         try:
             data = json.loads(raw.decode("utf-8"))
@@ -98,13 +104,14 @@ def scan_extracted_for_query(
                 "text": text,
             }
         )
-        if len(hits) >= max(3, max_docs // 20):
+        if len(hits) >= want:
             break
     hits.sort(key=lambda h: float(h.get("match_score") or 0), reverse=True)
     logger.info(
-        "local_mirror_scan q=%r scanned=%s kept=%s",
+        "local_mirror_scan q=%r scanned=%s needle_hits=%s kept=%s",
         query[:60],
         scanned,
+        needle_hits,
         len(hits),
     )
-    return hits
+    return hits[:want]
