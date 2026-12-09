@@ -537,14 +537,6 @@ button:disabled {
   animation: process-dot-pulse 0.85s ease-in-out infinite;
 }
 
-.process-hint {
-  display: block;
-  font-size: 0.82rem;
-  font-weight: 500;
-  color: var(--leaf);
-  margin-top: 0.15rem;
-}
-
 @keyframes process-dot-pulse {
   0%,
   100% {

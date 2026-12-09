@@ -66,18 +66,14 @@
       .filter(Boolean);
   }
 
-  function renderProcessStepsHtml(activeIndex, activeHint) {
+  function renderProcessStepsHtml(activeIndex) {
     return `
       <ol class="process-steps" aria-label="Etapas da busca">
         ${PIPELINE_STEPS.map((step, index) => {
           let state = "pending";
           if (index < activeIndex) state = "done";
           if (index === activeIndex) state = "active";
-          const hint =
-            index === activeIndex && activeHint
-              ? ` <span class="process-hint">${escapeHtml(activeHint)}</span>`
-              : "";
-          return `<li class="process-step" data-state="${state}">${escapeHtml(step.label)}${hint}</li>`;
+          return `<li class="process-step" data-state="${state}">${escapeHtml(step.label)}</li>`;
         }).join("")}
       </ol>`;
   }
@@ -286,11 +282,11 @@
     let processBusyTimer = null;
     let processPulseTimer = null;
 
-    function renderProcessSteps(activeIndex, activeHint) {
+    function renderProcessSteps(activeIndex) {
       if (!processEl) return;
       processEl.hidden = false;
       processEl.classList.add("is-busy");
-      processEl.innerHTML = renderProcessStepsHtml(activeIndex, activeHint);
+      processEl.innerHTML = renderProcessStepsHtml(activeIndex);
     }
 
     function hideProcessSteps() {
@@ -322,23 +318,21 @@
     }
 
     function applyLiveStage(stageName) {
-      const label =
-        window.OficioClaroSearch?.stageLabel?.(stageName) || stageName;
       const idx = mapStageToIndex(stageName);
-      renderProcessSteps(idx, label);
+      renderProcessSteps(idx);
       if (stageName === "pmb_portal" || stageName === "pmb_enrich") {
         processEl?.classList.add("is-slow");
       }
     }
 
     function startProcessAnimation(query) {
-      renderProcessSteps(0, "iniciando…");
+      renderProcessSteps(0);
       processPulseTimer = setInterval(() => {
         if (processEl) processEl.classList.toggle("is-pulse");
       }, 700);
       // Fallback se o stream não emitir estágios (protocolo / locate).
       if (/\d{5,}/.test(String(query || "").trim())) {
-        renderProcessSteps(2, "ampliando a busca…");
+        renderProcessSteps(2);
       }
     }
 
@@ -535,7 +529,7 @@
         clearTimeout(slowStatusTimer);
         saveRecent(query);
         paintRecentList(recentEl, queryInput, charCountEl, layout);
-        renderProcessSteps(3, "pronto");
+        renderProcessSteps(3);
         await sleep(200);
         hideProcessSteps();
         setStatus("");
