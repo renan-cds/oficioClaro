@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
 from backend.generation.result_cards import act_to_result_card
+from backend.indexing.scope import build_scope_note
 from backend.retrieval.locate import build_locate_response
 from backend.retrieval.person_timeline import build_person_timeline
 from backend.retrieval.query_cache import (
@@ -20,6 +21,7 @@ from backend.retrieval.query_cache import (
     cache_set,
     search_cache_key,
 )
+from backend.retrieval.query_guard import assess_query_guard
 from backend.retrieval.query_router import QueryKind, classify
 
 router = APIRouter(prefix="/api", tags=["search"])
@@ -105,7 +107,42 @@ def health() -> dict[str, Any]:
     }
 
 
+def _guard_response(query: str, *, on_stage=None) -> SearchResponse | None:
+    """Recusa imediata (sem retrieve/PMB) para prompts fora de contexto."""
+    guard = assess_query_guard(query)
+    if not guard.blocked:
+        return None
+    if on_stage:
+        on_stage("guard", {"reason": guard.refusal_reason})
+    return SearchResponse(
+        status=guard.status,  # type: ignore[arg-type]
+        answer=guard.answer,
+        acts=[],
+        confidence="none",
+        refusal_reason=guard.refusal_reason,
+        scope_note=build_scope_note(),
+        clarification_prompt=guard.clarification_prompt,
+        mode="deterministic",
+        result_cards=[],
+        query_kind="guard",
+        query_original=query,
+        query_resolved=query,
+        rewrite_method="identity",
+        stages=[
+            {
+                "stage": "guard",
+                "t_ms": 0,
+                "detail": {"reason": guard.refusal_reason},
+            }
+        ],
+    )
+
+
 def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
+    blocked = _guard_response(body.query, on_stage=on_stage)
+    if blocked is not None:
+        return blocked
+
     auto_llm = os.getenv("OFICIO_CLARO_AUTO_LLM", "0") == "1"
     if body.use_llm is None:
         force_llm = auto_llm
@@ -174,6 +211,9 @@ def search(body: SearchRequest) -> SearchResponse:
 @router.post("/query")
 def query_unified(body: SearchRequest) -> dict[str, Any]:
     """Rota única: protocolo → locate; resto → search."""
+    blocked = _guard_response(body.query)
+    if blocked is not None:
+        return blocked.model_dump()
     plan = classify(body.query)
     if plan.kind == QueryKind.PROTOCOL:
         payload = build_locate_response(
