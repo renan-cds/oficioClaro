@@ -14,6 +14,7 @@ from backend.retrieval.match_policy import (
     score_hit,
     token_in_text,
 )
+from backend.retrieval.query_guard import assess_query_guard
 from backend.retrieval.query_parse import is_protocol_number_query
 from backend.retrieval.ranking import group_top_evidences, should_return_found
 
@@ -115,6 +116,18 @@ def build_deterministic_response(
     evidences: list[dict[str, Any]],
 ) -> dict[str, Any]:
     scope = build_scope_note()
+
+    guard = assess_query_guard(question)
+    if guard.blocked:
+        return {
+            "status": guard.status,
+            "answer": guard.answer,
+            "acts": [],
+            "confidence": "none",
+            "refusal_reason": guard.refusal_reason,
+            "scope_note": scope,
+            "clarification_prompt": guard.clarification_prompt,
+        }
 
     if INTERNAL_RE.search(question):
         return {
