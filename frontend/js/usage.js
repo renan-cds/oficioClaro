@@ -62,6 +62,55 @@
     });
   }
 
+  function clearNameRequiredHint() {
+    document.querySelectorAll("[data-visitor-identity]").forEach((box) => {
+      box.classList.remove("is-missing");
+      const hint = box.querySelector("[data-name-required-hint]");
+      const msg = box.querySelector("[data-name-required-msg]");
+      if (hint) hint.hidden = true;
+      if (msg) msg.hidden = true;
+    });
+  }
+
+  function showNameRequiredHint(focusEl) {
+    document.querySelectorAll("[data-visitor-identity]").forEach((box) => {
+      box.classList.add("is-missing");
+      const hint = box.querySelector("[data-name-required-hint]");
+      const msg = box.querySelector("[data-name-required-msg]");
+      if (hint) hint.hidden = false;
+      if (msg) msg.hidden = false;
+    });
+    if (focusEl) {
+      focusEl.focus();
+      focusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function resolveLiveName(layout) {
+    const mobile = document.getElementById("visitor-name-mobile");
+    const desktop = document.getElementById("visitor-name");
+    const narrow = document.querySelector(".app-narrow");
+    const useMobile =
+      layout === "mobile" ||
+      (narrow && getComputedStyle(narrow).display !== "none");
+    const el = useMobile && mobile ? mobile : desktop || mobile;
+    const live = String(el?.value || getDisplayName() || "").trim();
+    return { name: live, input: el };
+  }
+
+  /** Persiste o nome se válido; se vazio, mostra aviso e bloqueia a busca. */
+  function requireNameForSearch(layout) {
+    const { name, input } = resolveLiveName(layout);
+    if (name.length >= 2) {
+      setDisplayName(name);
+      syncNameInputs();
+      clearNameRequiredHint();
+      return true;
+    }
+    showNameRequiredHint(input);
+    return false;
+  }
+
   function bindNameInputs() {
     ["visitor-name", "visitor-name-mobile"].forEach((id) => {
       const el = document.getElementById(id);
@@ -73,10 +122,12 @@
           const other = document.getElementById(otherId);
           if (other && other !== el && other.value !== raw) other.value = raw;
         });
+        if (String(raw || "").trim().length >= 2) clearNameRequiredHint();
       };
       const persist = () => {
         setDisplayName(el.value);
         syncNameInputs();
+        if (getDisplayName().length >= 2) clearNameRequiredHint();
       };
       el.addEventListener("input", mirrorRaw);
       el.addEventListener("change", persist);
@@ -155,6 +206,9 @@
     setDisplayName,
     syncNameInputs,
     bindNameInputs,
+    requireNameForSearch,
+    clearNameRequiredHint,
+    showNameRequiredHint,
     isTester,
     TESTER_NAME,
   };

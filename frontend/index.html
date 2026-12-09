@@ -50,10 +50,10 @@
         </section>
 
         <section class="panel search-panel" aria-labelledby="ask-heading">
-          <div class="visitor-identity">
+          <div class="visitor-identity" data-visitor-identity>
             <label class="visitor-identity-label" for="visitor-name">
               Seu nome
-              <span class="visitor-identity-req">obrigatório</span>
+              <span class="visitor-identity-req" data-name-required-hint hidden>obrigatório</span>
             </label>
             <input
               id="visitor-name"
@@ -63,8 +63,10 @@
               maxlength="80"
               autocomplete="name"
               placeholder="Como você se chama?"
-              required
             />
+            <p class="visitor-identity-error" data-name-required-msg hidden>
+              Digite seu nome para buscar documentos.
+            </p>
           </div>
           <h2 id="ask-heading" class="panel-title">
             Qual informação você precisa encontrar?
@@ -136,10 +138,10 @@
         </section>
 
         <section id="screen-ask" class="mobile-screen">
-          <div class="visitor-identity">
+          <div class="visitor-identity" data-visitor-identity>
             <label class="visitor-identity-label" for="visitor-name-mobile">
               Seu nome
-              <span class="visitor-identity-req">obrigatório</span>
+              <span class="visitor-identity-req" data-name-required-hint hidden>obrigatório</span>
             </label>
             <input
               id="visitor-name-mobile"
@@ -149,8 +151,10 @@
               maxlength="80"
               autocomplete="name"
               placeholder="Como você se chama?"
-              required
             />
+            <p class="visitor-identity-error" data-name-required-msg hidden>
+              Digite seu nome para buscar documentos.
+            </p>
           </div>
           <h2 class="screen-title">Buscar documentos</h2>
           <p class="screen-sub">Até 200 caracteres</p>
