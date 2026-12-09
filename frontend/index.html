@@ -212,10 +212,10 @@
           <button type="button" class="text-back" data-back="results">← Voltar</button>
           <h2 id="detail-title" class="screen-title">Documento</h2>
           <div class="segmented" role="tablist">
-            <button type="button" class="is-active" data-detail-tab="documento">Documento</button>
-            <button type="button" data-detail-tab="resumo">Trecho</button>
+            <button type="button" data-detail-tab="documento">Documento</button>
+            <button type="button" class="is-active" data-detail-tab="resumo">Resumo</button>
           </div>
-          <div id="detail-pane-documento" class="detail-pane">
+          <div id="detail-pane-documento" class="detail-pane hidden">
             <p id="detail-pdf-status" class="pdf-status" hidden aria-live="polite"></p>
             <div id="detail-pdf-wrap" class="pdf-viewer-wrap" hidden>
               <div id="detail-pdf-pages" class="pdf-pages" role="document" aria-label="Páginas do PDF"></div>
@@ -223,7 +223,7 @@
             <div id="detail-body" class="doc-preview"></div>
             <p id="detail-pdf-hint" class="hint" hidden></p>
           </div>
-          <div id="detail-pane-resumo" class="detail-pane hidden">
+          <div id="detail-pane-resumo" class="detail-pane">
             <p class="excerpt-label">Trecho encontrado</p>
             <blockquote id="detail-summary" class="doc-excerpt"></blockquote>
           </div>
