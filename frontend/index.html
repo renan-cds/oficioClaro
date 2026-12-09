@@ -50,6 +50,22 @@
         </section>
 
         <section class="panel search-panel" aria-labelledby="ask-heading">
+          <div class="visitor-identity">
+            <label class="visitor-identity-label" for="visitor-name">
+              Seu nome
+              <span class="visitor-identity-req">obrigatório</span>
+            </label>
+            <input
+              id="visitor-name"
+              class="visitor-name-input"
+              type="text"
+              name="visitor_name"
+              maxlength="80"
+              autocomplete="name"
+              placeholder="Como você se chama?"
+              required
+            />
+          </div>
           <h2 id="ask-heading" class="panel-title">
             Qual informação você precisa encontrar?
           </h2>
@@ -120,6 +136,22 @@
         </section>
 
         <section id="screen-ask" class="mobile-screen">
+          <div class="visitor-identity">
+            <label class="visitor-identity-label" for="visitor-name-mobile">
+              Seu nome
+              <span class="visitor-identity-req">obrigatório</span>
+            </label>
+            <input
+              id="visitor-name-mobile"
+              class="visitor-name-input"
+              type="text"
+              name="visitor_name"
+              maxlength="80"
+              autocomplete="name"
+              placeholder="Como você se chama?"
+              required
+            />
+          </div>
           <h2 class="screen-title">Buscar documentos</h2>
           <p class="screen-sub">Até 200 caracteres</p>
           <form id="search-form-mobile" class="search-form" autocomplete="off">
@@ -209,9 +241,12 @@
 
     <dialog id="feedback-sheet" class="feedback-sheet" aria-labelledby="feedback-sheet-title">
       <div class="feedback-sheet-head">
-        <h2 id="feedback-sheet-title" class="sr-only">Pesquisa de opinião</h2>
+        <div class="feedback-sheet-intro">
+          <p class="feedback-sheet-eyebrow">Opinião</p>
+          <h2 id="feedback-sheet-title" class="feedback-sheet-title">Sua avaliação</h2>
+        </div>
         <button type="button" class="feedback-sheet-close" data-feedback-close aria-label="Fechar">
-          Fechar
+          ×
         </button>
       </div>
       <section class="feedback-panel" data-feedback-panel aria-label="Pesquisa de adoção"></section>
