@@ -7,7 +7,7 @@
     classify: "Entendendo sua pergunta",
     local_index: "Consultando o espelho local",
     local_done: "Espelho local consultado",
-    pmb_portal: "Consultando o portal oficial da PMB",
+    pmb_portal: "Ampliando a busca",
     pmb_filter: "Filtrando trechos do portal",
     pmb_enrich: "Lendo PDF espelhado para achar o nome",
     pmb_enrich_done: "Enriquecimento do PDF concluído",
