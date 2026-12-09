@@ -1,7 +1,6 @@
 /**
  * Pesquisa de adoção / disposição a pagar.
- * Nome obrigatório (localStorage) + opinião opcional.
- * Tester: nome "TESTE OficioClaro" ou ?tester=1 → is_test no servidor.
+ * Nome fica na página (acima da busca); aqui só sim/não + opinião opcional.
  */
 (function () {
   const STORAGE_KEY = "oficio_claro_feedback_v1";
@@ -28,24 +27,14 @@
   }
 
   function getStoredName() {
+    if (window.OficioClaroUsage?.getDisplayName) {
+      return window.OficioClaroUsage.getDisplayName();
+    }
     try {
       return (localStorage.getItem(NAME_KEY) || "").trim();
     } catch {
       return "";
     }
-  }
-
-  function storeName(name) {
-    const cleaned = String(name || "").trim().slice(0, 80);
-    try {
-      if (cleaned) localStorage.setItem(NAME_KEY, cleaned);
-    } catch {
-      /* ignore */
-    }
-    if (window.OficioClaroUsage?.setDisplayName) {
-      window.OficioClaroUsage.setDisplayName(cleaned);
-    }
-    return cleaned;
   }
 
   function isTesterName(name) {
@@ -79,28 +68,14 @@
     }
   }
 
-  function panelHtml(savedName) {
-    const nameVal = escapeAttr(savedName || "");
+  function panelHtml(displayName) {
+    const who = displayName
+      ? `<p class="feedback-who">Respondendo como <strong>${escapeHtml(displayName)}</strong></p>`
+      : `<p class="feedback-who feedback-who-warn">Informe seu nome acima da busca antes de enviar.</p>`;
     return `
       <div class="feedback-inner">
-        <p class="feedback-kicker">Sua opinião (1 vez)</p>
-        <h3 class="feedback-title">Isso ajudaria no seu trabalho?</h3>
-        <p class="feedback-sub">Nome obrigatório · comentário opcional · resposta definitiva.</p>
-
-        <label class="feedback-field">
-          <span class="feedback-field-label">Seu nome <em>(obrigatório)</em></span>
-          <input
-            type="text"
-            class="feedback-input"
-            name="display_name"
-            data-feedback-name
-            maxlength="80"
-            required
-            autocomplete="name"
-            placeholder="Como você se chama?"
-            value="${nameVal}"
-          />
-        </label>
+        ${who}
+        <p class="feedback-lead">Duas perguntas rápidas — resposta definitiva (1 vez).</p>
 
         <fieldset class="feedback-q" data-q="adopt_daily">
           <legend>Você usaria o Ofício Claro no dia a dia de trabalho?</legend>
@@ -136,17 +111,42 @@
         <p class="feedback-msg" hidden></p>
       </div>
       <div class="feedback-done" hidden>
+        <div class="feedback-done-mark" aria-hidden="true">✓</div>
         <p class="feedback-kicker">Obrigado</p>
         <p class="feedback-done-text">Você já respondeu esta pesquisa. Não é possível alterar.</p>
       </div>
     `;
   }
 
-  function escapeAttr(value) {
+  function escapeHtml(value) {
     return String(value || "")
       .replace(/&/g, "&amp;")
-      .replace(/"/g, "&quot;")
-      .replace(/</g, "&lt;");
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function focusPageName() {
+    const desktop = document.getElementById("visitor-name");
+    const mobile = document.getElementById("visitor-name-mobile");
+    const narrow = document.querySelector(".app-narrow");
+    const useMobile = narrow && getComputedStyle(narrow).display !== "none";
+    const el = useMobile && mobile ? mobile : desktop || mobile;
+    el?.focus();
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  function refreshWho(panel) {
+    const who = panel.querySelector(".feedback-who");
+    if (!who || panel.dataset.state === "done") return;
+    const name = getStoredName();
+    if (name) {
+      who.classList.remove("feedback-who-warn");
+      who.innerHTML = `Respondendo como <strong>${escapeHtml(name)}</strong>`;
+    } else {
+      who.classList.add("feedback-who-warn");
+      who.textContent = "Informe seu nome acima da busca antes de enviar.";
+    }
   }
 
   function bindPanel(panel) {
@@ -155,12 +155,11 @@
     const msg = panel.querySelector(".feedback-msg");
     const formBlock = panel.querySelector(".feedback-inner");
     const doneBlock = panel.querySelector(".feedback-done");
-    const nameInput = panel.querySelector("[data-feedback-name]");
     const opinionInput = panel.querySelector("[data-feedback-opinion]");
 
     function refreshSubmit() {
       if (!submitBtn) return;
-      const nameOk = (nameInput?.value || "").trim().length >= 2;
+      const nameOk = getStoredName().length >= 2;
       submitBtn.disabled =
         !nameOk || state.adopt_daily === null || state.would_pay === null;
     }
@@ -177,17 +176,9 @@
       if (formBlock) formBlock.hidden = false;
       if (doneBlock) doneBlock.hidden = true;
       panel.dataset.state = "open";
+      refreshWho(panel);
       refreshSubmit();
     }
-
-    nameInput?.addEventListener("input", () => {
-      storeName(nameInput.value);
-      refreshSubmit();
-    });
-    nameInput?.addEventListener("change", () => {
-      storeName(nameInput.value);
-      refreshSubmit();
-    });
 
     panel.querySelectorAll(".feedback-q").forEach((fieldset) => {
       const key = fieldset.dataset.q;
@@ -206,14 +197,15 @@
     submitBtn?.addEventListener("click", async () => {
       if (submitBtn.disabled || panel.dataset.state === "done") return;
       if (state.adopt_daily === null || state.would_pay === null) return;
-      const displayName = storeName(nameInput?.value || "");
+      const displayName = getStoredName();
       if (displayName.length < 2) {
         if (msg) {
           msg.hidden = false;
           msg.dataset.kind = "error";
-          msg.textContent = "Informe seu nome para enviar.";
+          msg.textContent = "Preencha seu nome na página (acima da busca).";
         }
-        nameInput?.focus();
+        closeSheet(document.getElementById("feedback-sheet"));
+        focusPageName();
         return;
       }
       const opinionText = (opinionInput?.value || "").trim();
@@ -297,14 +289,14 @@
       }
     });
 
+    refreshWho(panel);
     refreshSubmit();
-    return { showDone, showForm };
+    return { showDone, showForm, refreshWho, refreshSubmit };
   }
 
   async function syncStatus(apis) {
     const local = readLocalDone();
     if (local?.answered) {
-      if (local.display_name) storeName(local.display_name);
       apis.forEach((api) => api.showDone());
       return true;
     }
@@ -322,7 +314,10 @@
           /* ignore */
         }
       }
-      if (data.display_name) storeName(data.display_name);
+      if (data.display_name && window.OficioClaroUsage?.setDisplayName) {
+        window.OficioClaroUsage.setDisplayName(data.display_name);
+        window.OficioClaroUsage.syncNameInputs?.();
+      }
       if (data.answered) {
         writeLocalDone({
           adopt_daily: data.adopt_daily,
@@ -333,13 +328,17 @@
         return true;
       }
     } catch {
-      /* offline / pages demo */
+      /* offline */
     }
     return false;
   }
 
-  function openSheet(sheet) {
+  function openSheet(sheet, apis) {
     if (!sheet) return;
+    apis.forEach((api) => {
+      api.refreshWho?.();
+      api.refreshSubmit?.();
+    });
     if (typeof sheet.showModal === "function") {
       if (!sheet.open) sheet.showModal();
     } else {
@@ -367,18 +366,21 @@
 
     fab.hidden = false;
 
-    // ?tester=1 pré-preenche o nome padronizado.
-    if (window.OficioClaroUsage?.isTester?.() && !getStoredName()) {
-      storeName(TESTER_NAME);
-    }
-
     const savedName = getStoredName();
     const apis = panels.map((panel) => {
       panel.innerHTML = panelHtml(savedName);
       return bindPanel(panel);
     });
 
-    fab.addEventListener("click", () => openSheet(sheet));
+    // Atualiza o modal quando o nome da página muda.
+    document.addEventListener("oficio:namechange", () => {
+      apis.forEach((api) => {
+        api.refreshWho?.();
+        api.refreshSubmit?.();
+      });
+    });
+
+    fab.addEventListener("click", () => openSheet(sheet, apis));
     sheet.querySelectorAll("[data-feedback-close]").forEach((btn) => {
       btn.addEventListener("click", () => closeSheet(sheet));
     });

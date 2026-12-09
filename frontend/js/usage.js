@@ -40,10 +40,49 @@
     const cleaned = String(name || "").trim().slice(0, 80);
     try {
       if (cleaned) localStorage.setItem(NAME_KEY, cleaned);
+      else localStorage.removeItem(NAME_KEY);
+    } catch {
+      /* ignore */
+    }
+    try {
+      document.dispatchEvent(
+        new CustomEvent("oficio:namechange", { detail: { name: cleaned } })
+      );
     } catch {
       /* ignore */
     }
     return cleaned;
+  }
+
+  function syncNameInputs() {
+    const value = getDisplayName();
+    ["visitor-name", "visitor-name-mobile"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.value !== value) el.value = value;
+    });
+  }
+
+  function bindNameInputs() {
+    ["visitor-name", "visitor-name-mobile"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || el.dataset.boundName === "1") return;
+      el.dataset.boundName = "1";
+      const mirrorRaw = () => {
+        const raw = el.value;
+        ["visitor-name", "visitor-name-mobile"].forEach((otherId) => {
+          const other = document.getElementById(otherId);
+          if (other && other !== el && other.value !== raw) other.value = raw;
+        });
+      };
+      const persist = () => {
+        setDisplayName(el.value);
+        syncNameInputs();
+      };
+      el.addEventListener("input", mirrorRaw);
+      el.addEventListener("change", persist);
+      el.addEventListener("blur", persist);
+    });
+    syncNameInputs();
   }
 
   function isTester() {
@@ -114,6 +153,8 @@
     getClientId,
     getDisplayName,
     setDisplayName,
+    syncNameInputs,
+    bindNameInputs,
     isTester,
     TESTER_NAME,
   };
@@ -121,6 +162,7 @@
   function init() {
     if (window.OficioClaroSearch?.preferStaticMode?.()) return;
     isTester(); // aplica ?tester=1
+    bindNameInputs();
     enqueue("session_start", {
       referrer: document.referrer || "",
       layout: document.documentElement.classList.contains("layout-app")
