@@ -34,9 +34,8 @@ def get_pdf(document_id: str, download: bool = False):
         raise HTTPException(
             status_code=404,
             detail={
-                "message": "PDF ainda não espelhado neste servidor.",
+                "message": "PDF não disponível neste servidor.",
                 "official_url": official,
-                "hint": "Rode harvest/download na rede que alcança o portal PMB.",
             },
         )
 
