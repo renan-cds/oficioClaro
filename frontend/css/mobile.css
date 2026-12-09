@@ -313,6 +313,45 @@
   color: var(--ink, #122);
 }
 
+.doc-excerpt.is-table {
+  white-space: normal;
+  padding: 0.55rem 0.65rem;
+  overflow-x: auto;
+}
+
+.doc-excerpt .excerpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.doc-excerpt .excerpt-table th,
+.doc-excerpt .excerpt-table td {
+  padding: 0.4rem 0.45rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid color-mix(in srgb, var(--accent, #1a5f4a) 18%, transparent);
+}
+
+.doc-excerpt .excerpt-table th {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--muted, #567);
+  font-weight: 700;
+}
+
+.doc-excerpt .excerpt-table tr.is-focus-row td {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent, #1a5f4a) 14%, transparent);
+}
+
+.doc-excerpt .excerpt-table td:last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .doc-excerpt.is-empty {
   opacity: 0.75;
   font-style: italic;

@@ -83,7 +83,8 @@
     const options = opts || {};
     const focusPage = Math.max(1, options.page || parsePageFromUrl(url) || 1);
     const onStatus = typeof options.onStatus === "function" ? options.onStatus : () => {};
-    const radius = Math.max(0, options.pageRadius ?? 1);
+    // Só a página da ocorrência por padrão (sem N-1/N+1 no visualizador).
+    const radius = Math.max(0, options.pageRadius ?? 0);
 
     if (!container) {
       return { cancel() {} };

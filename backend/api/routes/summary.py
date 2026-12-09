@@ -19,6 +19,10 @@ class SummaryResponse(BaseModel):
     query: str
     summary: str
     excerpt: str = ""
+    excerpt_kind: str = "text"
+    excerpt_headers: list[str] = Field(default_factory=list)
+    excerpt_rows: list[list[str]] = Field(default_factory=list)
+    excerpt_focus: list[str] = Field(default_factory=list)
     mode: str = "deterministic"
     source: str = "none"
 
