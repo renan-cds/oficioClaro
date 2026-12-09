@@ -583,6 +583,28 @@ def retrieve(
                     if evidences:
                         refusal = None
                         match_policy = POLICY_NAME
+                    elif local:
+                        # Portal/enrich falhou, mas o FTS local ainda pode
+                        # casar o nome (ex.: chat “diga mais publico Nome”).
+                        soft_local = local_ok or _local_strict_hits(
+                            question, local
+                        )
+                        if soft_local:
+                            evidences = _tag_provenance(soft_local, "local")
+                            refusal = None
+                            match_policy = POLICY_NAME
+                            stage(
+                                "local_strict_soft_return",
+                                {
+                                    "hits": len(soft_local),
+                                    "unique_docs": _unique_doc_count(
+                                        soft_local
+                                    ),
+                                },
+                            )
+                        else:
+                            evidences = []
+                            refusal = "pmb_no_distinctive_match"
                     else:
                         evidences = []
                         refusal = "pmb_no_distinctive_match"
