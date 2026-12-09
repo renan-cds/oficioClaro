@@ -161,10 +161,13 @@ def generate_search_response(
         validated["acts"] = []
         validated["confidence"] = "none"
         validated["refusal_reason"] = "pmb_no_distinctive_match"
+        # Fallback se a busca lexical não fechou termos — mensagem amigável,
+        # sem jargão técnico de “identificadores/homônimos”.
         validated["answer"] = (
-            f"Não encontrei trecho com todos os termos identificadores de "
-            f"“{resolved_q}” (evitamos mostrar homônimos). "
-            "Confira a grafia do nome ou refine a busca."
+            "Não encontrei um documento oficial que combine com essa busca. "
+            "Se o pedido for um ato publicado em Bauru, informe nome de pessoa, "
+            "tipo de ato ou número. Se o contexto for outro (pedido geral, "
+            "receita, conversa), o Ofício Claro não atende esse tipo de pergunta."
         )
     elif pmb_mode and mode == "deterministic":
         # Espelho local / extracted: manter texto determinístico (não fingir
