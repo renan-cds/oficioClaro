@@ -162,6 +162,37 @@ button.card-link {
   white-space: pre-wrap;
 }
 
+.card-resumo-panel .doc-excerpt.is-table {
+  white-space: normal;
+  padding: 0.5rem 0.6rem;
+  overflow-x: auto;
+}
+
+.card-resumo-panel .excerpt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+}
+
+.card-resumo-panel .excerpt-table th,
+.card-resumo-panel .excerpt-table td {
+  padding: 0.35rem 0.4rem;
+  text-align: left;
+  border-bottom: 1px solid rgba(69, 46, 158, 0.12);
+}
+
+.card-resumo-panel .excerpt-table th {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+.card-resumo-panel .excerpt-table tr.is-focus-row td {
+  font-weight: 700;
+  background: rgba(69, 46, 158, 0.08);
+}
+
 .card-resumo-panel .doc-excerpt.is-empty {
   opacity: 0.75;
   font-style: italic;

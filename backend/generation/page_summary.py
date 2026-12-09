@@ -22,8 +22,14 @@ _ACT_HEAD_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Nome em maiúsculas + matrícula/código numérico (quadro/lista do DOM).
+_ROSTER_ROW_RE = re.compile(
+    r"([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ '`.\-]{3,90}?)\s+(\d{7,12})\b"
+)
+
 _MAX_PAGE_CHARS = 2800
-_MAX_WINDOW = 420
+_MAX_WINDOW = 280
+_MAX_SUMMARY_CHARS = 520
 
 
 def _clip(text: str, limit: int = _MAX_PAGE_CHARS) -> str:
@@ -51,7 +57,6 @@ def _window_around_query(text: str, query: str, *, limit: int = _MAX_WINDOW) -> 
             break
     if pos < 0:
         return _clip(blob, limit)
-    # Aproxima offset no texto original pela razão de tamanhos.
     ratio = len(blob) / max(1, len(norm_blob))
     center = int(pos * ratio)
     half = limit // 2
@@ -83,30 +88,118 @@ def _kind_label(kind: str) -> str | None:
     }.get(kind)
 
 
+def _clean_roster_name(name: str) -> str:
+    return re.sub(r"\s+", " ", (name or "").strip(" .-"))
+
+
+def extract_roster_rows(text: str) -> list[tuple[str, str]]:
+    """Extrai pares (nome, código) de listas/quadros achatados no texto do PDF."""
+    rows: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    for match in _ROSTER_ROW_RE.finditer(text or ""):
+        name = _clean_roster_name(match.group(1))
+        code = match.group(2)
+        if len(name) < 5 or " " not in name:
+            continue
+        # Evita capturar cabeçalhos tipo "LEI COMPLEMENTAR 0000000001".
+        if _ACT_HEAD_RE.search(name):
+            continue
+        key = (normalize(name), code)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append((name, code))
+    return rows
+
+
+def _match_roster_index(rows: list[tuple[str, str]], query: str) -> int | None:
+    anchors = distinctive_tokens(query) or [
+        w for w in normalize(query).split() if len(w) > 2
+    ]
+    if not anchors:
+        return None
+    best_i: int | None = None
+    best_score = 0
+    for i, (name, _code) in enumerate(rows):
+        norm_name = normalize(name)
+        score = sum(1 for a in anchors if a and token_in_text(a, norm_name))
+        if score > best_score:
+            best_score = score
+            best_i = i
+    if best_i is None or best_score <= 0:
+        return None
+    # Exige pelo menos metade das âncoras (nomes compostos).
+    need = max(1, (len(anchors) + 1) // 2)
+    if best_score < need:
+        return None
+    return best_i
+
+
+def build_excerpt_payload(text: str, query: str) -> dict[str, Any]:
+    """Trecho para a UI: texto curto ou tabela (nome/matrícula) quando o PDF é quadro."""
+    rows = extract_roster_rows(text)
+    idx = _match_roster_index(rows, query) if rows else None
+    if idx is not None and len(rows) >= 3:
+        start = max(0, idx - 2)
+        end = min(len(rows), idx + 3)
+        slice_rows = rows[start:end]
+        focus_name, focus_code = rows[idx]
+        return {
+            "excerpt": f"{focus_name}  {focus_code}",
+            "excerpt_kind": "table",
+            "excerpt_headers": ["Nome", "Matrícula / código"],
+            "excerpt_rows": [[n, c] for n, c in slice_rows],
+            "excerpt_focus": [focus_name, focus_code],
+        }
+    excerpt = _window_around_query(text, query)
+    return {
+        "excerpt": excerpt,
+        "excerpt_kind": "text",
+        "excerpt_headers": [],
+        "excerpt_rows": [],
+        "excerpt_focus": [],
+    }
+
+
 def build_deterministic_why_summary(
     query: str,
     *,
     hit_page: int,
     pages: dict[int, str],
 ) -> str:
-    """Monta 2–4 frases só com o texto das páginas vizinhas."""
+    """Monta 2–4 frases só com o texto das páginas vizinhas (sem dump de lista)."""
     q = (query or "").strip() or "o termo buscado"
     page_n = pages.get(hit_page) or ""
     page_prev = pages.get(hit_page - 1) or ""
     page_next = pages.get(hit_page + 1) or ""
 
-    window = _window_around_query(page_n, q)
-    act = _find_act_label(page_n) or _find_act_label(page_prev) or _find_act_label(
-        page_next
+    # Preferir ato na própria página; depois a seguinte (continuação); por último a anterior.
+    act = (
+        _find_act_label(page_n)
+        or _find_act_label(page_next)
+        or _find_act_label(page_prev)
     )
     kind = classify_act_kind(page_n or page_prev or page_next)
     kind_pt = _kind_label(kind)
 
+    roster = extract_roster_rows(page_n)
+    roster_i = _match_roster_index(roster, q) if roster else None
+
     parts: list[str] = []
-    if act:
-        parts.append(
-            f"“{q}” aparece na página {hit_page} no contexto de {act}."
-        )
+    if roster_i is not None:
+        name, code = roster[roster_i]
+        if act:
+            parts.append(
+                f"“{q}” aparece na página {hit_page} como {name} "
+                f"(matrícula/código {code}), em um quadro de nomes no contexto de {act}."
+            )
+        else:
+            parts.append(
+                f"“{q}” aparece na página {hit_page} como {name} "
+                f"(matrícula/código {code}), em um quadro/lista de nomes publicados."
+            )
+    elif act:
+        parts.append(f"“{q}” aparece na página {hit_page} no contexto de {act}.")
     elif kind_pt:
         parts.append(
             f"“{q}” aparece na página {hit_page} em um trecho de {kind_pt}."
@@ -114,8 +207,16 @@ def build_deterministic_why_summary(
     else:
         parts.append(f"“{q}” aparece na página {hit_page} deste documento.")
 
-    if window:
-        parts.append(f"No trecho central: {window}")
+    # Janela curta só se NÃO for roster (evita o "lixo" de nomes colados).
+    if roster_i is None:
+        window = _window_around_query(page_n, q, limit=180)
+        if window and normalize(q) not in normalize(window):
+            # Preferir não repetir o nome cru se a janela for só ruído.
+            pass
+        elif window and len(window) <= 180:
+            # Uma frase curta de apoio, sem prefixo "No trecho central:".
+            clipped = window if len(window) <= 140 else window[:139].rstrip() + "…"
+            parts.append(f"Trecho próximo: {clipped}")
 
     neighbors: list[str] = []
     if page_prev:
@@ -141,7 +242,10 @@ def build_deterministic_why_summary(
                 "usadas para situar a ocorrência."
             )
 
-    return " ".join(parts)
+    text = " ".join(parts)
+    if len(text) > _MAX_SUMMARY_CHARS:
+        text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+    return text
 
 
 def _groq_summary_enabled() -> bool:
@@ -168,10 +272,13 @@ def _summarize_with_groq(
         )
     system = (
         "Você resume publicações oficiais do município de Bauru. "
-        "Explique em português, em 2 a 4 frases, por que o termo buscado "
+        "Explique em português, em 2 a 4 frases curtas, por que o termo buscado "
         "aparece nesse trecho, usando APENAS o texto das páginas fornecidas "
-        "(atual, anterior e próxima). Não invente números, datas, nomes ou atos. "
-        "Responda só o resumo, sem markdown."
+        "(atual, anterior e próxima). "
+        "Se o termo estiver em uma lista/tabela de nomes com matrícula, diga isso "
+        "e cite só o nome e o código da pessoa buscada — NÃO copie a lista inteira. "
+        "Não invente números, datas, nomes ou atos. "
+        "Responda só o resumo, sem markdown e sem colar trechos longos."
     )
     user = (
         f"Termo buscado: {query}\n"
@@ -206,7 +313,11 @@ def _summarize_with_groq(
         ).strip()
         if not text or len(text) < 20:
             return None
-        # Evita alucinação grosseira de ano ausente do corpus das 3 páginas.
+        if len(text) > _MAX_SUMMARY_CHARS:
+            text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+        # Rejeita "resumo" que só despeja a lista de nomes.
+        if len(extract_roster_rows(text)) >= 4:
+            return None
         joined = normalize(" ".join(pages.values()))
         for year in re.findall(r"\b(?:19|20)\d{2}\b", text):
             if year not in joined:
@@ -236,6 +347,13 @@ def summarize_hit_context(
         int(k): v for k, v in (packed.get("pages") or {}).items() if str(k).isdigit()
     }
     hit_page = int(packed.get("hit_page") or page or 1)
+    empty_excerpt = {
+        "excerpt": "",
+        "excerpt_kind": "text",
+        "excerpt_headers": [],
+        "excerpt_rows": [],
+        "excerpt_focus": [],
+    }
     if not pages_raw:
         return {
             "document_id": document_id,
@@ -246,12 +364,12 @@ def summarize_hit_context(
                 "Não há texto das páginas vizinhas disponível neste servidor "
                 "para montar o resumo. O trecho indexado segue abaixo, quando houver."
             ),
-            "excerpt": "",
+            **empty_excerpt,
             "mode": "unavailable",
             "source": "none",
         }
 
-    excerpt = _window_around_query(pages_raw.get(hit_page) or "", query)
+    excerpt_payload = build_excerpt_payload(pages_raw.get(hit_page) or "", query)
     draft = build_deterministic_why_summary(
         query, hit_page=hit_page, pages=pages_raw
     )
@@ -260,17 +378,14 @@ def summarize_hit_context(
     if _groq_summary_enabled():
         polished = _summarize_with_groq(query, hit_page=hit_page, pages=pages_raw)
         if polished:
-            # Confere se o termo (ou âncora) ainda é citado / contexto não vazio.
             anchors = distinctive_tokens(query) or normalize(query).split()
             norm_sum = normalize(polished)
             if any(token_in_text(a, norm_sum) or a in norm_sum for a in anchors if a):
                 summary = polished
                 mode = "groq"
-            else:
-                # Aceita polish sem repetir o nome se falar da página/ato.
-                if f"página {hit_page}" in polished.lower() or "pagina" in norm_sum:
-                    summary = polished
-                    mode = "groq"
+            elif f"página {hit_page}" in polished.lower() or "pagina" in norm_sum:
+                summary = polished
+                mode = "groq"
 
     return {
         "document_id": document_id,
@@ -278,7 +393,7 @@ def summarize_hit_context(
         "pages_used": list(packed.get("pages_used") or sorted(pages_raw)),
         "query": query,
         "summary": summary,
-        "excerpt": excerpt,
+        **excerpt_payload,
         "mode": mode,
         "source": packed.get("source") or "none",
     }
