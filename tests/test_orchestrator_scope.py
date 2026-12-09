@@ -60,3 +60,38 @@ def test_pmb_unavailable_preserves_out_of_scope_internal(monkeypatch):
     )
     assert response["refusal_reason"] == "out_of_scope_internal"
     assert response["status"] == "not_found"
+
+
+def test_out_of_scope_topic_survives_empty_retrieval(monkeypatch):
+    monkeypatch.setenv("OFICIO_CLARO_AUTO_LLM", "0")
+    monkeypatch.setattr(
+        ao,
+        "retrieve",
+        lambda *a, **k: {
+            "evidences": [],
+            "sources_used": [],
+            "match_policy": "distinctive_tokens",
+            "kind": "guard",
+            "pmb_raw_count": 0,
+            "pmb_after_filter": 0,
+            "local_hit_count": 0,
+            "duration_ms": 1,
+            "stages": [],
+            "enriched_count": 0,
+            "refusal_reason": "out_of_scope_topic",
+            "query_original": "o que voce sabe de pipoca",
+            "query_resolved": "o que voce sabe de pipoca",
+            "rewrite_method": "identity",
+        },
+    )
+    monkeypatch.setattr(
+        "backend.generation.deterministic.build_scope_note",
+        lambda: "escopo teste",
+    )
+    response = ao.generate_search_response(
+        "o que voce sabe de pipoca",
+        fast_search=True,
+    )
+    assert response["refusal_reason"] == "out_of_scope_topic"
+    assert response["acts"] == []
+    assert "Diário Oficial" in (response.get("answer") or "")

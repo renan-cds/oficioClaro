@@ -24,6 +24,7 @@ from backend.retrieval.match_policy import (
 )
 from backend.retrieval.pmb_augment import pmb_search_enabled, rank_pmb_hits
 from backend.retrieval.pmb_enrich import enrich_pmb_hits
+from backend.retrieval.query_guard import assess_query_guard
 from backend.retrieval.query_parse import effective_search_limit, parse_query_filters
 from backend.retrieval.query_rewrite import rewrite_query
 from backend.retrieval.query_router import QueryKind, QueryPlan, classify
@@ -245,6 +246,35 @@ def retrieve(
         return deadline - time.perf_counter()
 
     original_question = (question or "").strip()
+    guard = assess_query_guard(original_question)
+    if guard.blocked:
+        stage(
+            "guard",
+            {"reason": guard.refusal_reason, "status": guard.status},
+        )
+        duration_ms = int((time.perf_counter() - started) * 1000)
+        return {
+            "evidences": [],
+            "local_evidences": [],
+            "sources_used": [],
+            "match_policy": POLICY_NAME,
+            "kind": "guard",
+            "plan_reason": guard.refusal_reason,
+            "pmb_raw_count": 0,
+            "pmb_after_filter": 0,
+            "enriched_count": 0,
+            "duration_ms": duration_ms,
+            "refusal_reason": guard.refusal_reason,
+            "local_hit_count": 0,
+            "stages": stages,
+            "query_original": original_question,
+            "query_resolved": original_question,
+            "rewrite_method": "identity",
+            "guard_answer": guard.answer,
+            "guard_status": guard.status,
+            "guard_clarification": guard.clarification_prompt,
+        }
+
     rewritten = rewrite_query(original_question)
     question = rewritten.query
     stage(

@@ -84,6 +84,8 @@ def generate_search_response(
             "vague_query",
             "wrong_municipality",
             "out_of_scope_internal",
+            "out_of_scope_topic",
+            "malicious_prompt",
         }:
             base = orig_gate
     mode = "deterministic"
@@ -141,6 +143,8 @@ def generate_search_response(
         "out_of_scope_internal",
         "wrong_municipality",
         "vague_query",
+        "out_of_scope_topic",
+        "malicious_prompt",
     }:
         validated["mode"] = "deterministic"
         validated["status"] = base.get("status") or "not_found"
