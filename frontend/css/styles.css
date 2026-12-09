@@ -272,28 +272,6 @@ body {
   box-shadow: 0 0 0 3px rgba(107, 76, 230, 0.22);
 }
 
-.year-filter {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-  margin: 0.35rem 0 0.75rem;
-}
-
-.year-filter-label {
-  font-size: 0.85rem;
-  color: var(--muted, #5c5a66);
-}
-
-.year-select {
-  font: inherit;
-  padding: 0.35rem 0.55rem;
-  border: 1px solid var(--border, #d9d6e3);
-  border-radius: 6px;
-  background: var(--surface, #fff);
-  color: inherit;
-  min-width: 7rem;
-}
-
 .field-meta {
   margin-top: 0.35rem;
 }
@@ -305,6 +283,69 @@ body {
 
 .actions {
   margin-top: 1rem;
+}
+
+.search-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.7rem;
+}
+
+.search-actions .btn-primary {
+  flex: 1 1 auto;
+  min-width: 11rem;
+}
+
+.year-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0 0.35rem 0 0.9rem;
+  border: 1px solid rgba(69, 46, 158, 0.16);
+  border-radius: 14px;
+  background:
+    linear-gradient(180deg, #ffffff 0%, #f7f4ff 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  min-height: 3.05rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.year-filter:focus-within {
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 3px rgba(107, 76, 230, 0.18);
+}
+
+.year-filter-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #5c5a66);
+  white-space: nowrap;
+}
+
+.year-select {
+  appearance: none;
+  -webkit-appearance: none;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink);
+  border: 0;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%236B4CE6' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  background-size: 0.7rem;
+  padding: 0.7rem 1.85rem 0.7rem 0.15rem;
+  min-width: 5.75rem;
+  cursor: pointer;
+}
+
+.year-select:focus {
+  outline: none;
 }
 
 .btn-primary,

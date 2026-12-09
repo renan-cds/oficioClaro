@@ -82,6 +82,22 @@
   padding: 0.95rem 1rem;
 }
 
+#screen-ask .search-actions {
+  flex-wrap: nowrap;
+  gap: 0.55rem;
+}
+
+#screen-ask .search-actions .btn-primary {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.9rem 0.85rem;
+  font-size: 0.95rem;
+}
+
+#screen-ask .year-filter {
+  flex: 0 0 auto;
+}
+
 .text-back {
   appearance: none;
   border: 0;

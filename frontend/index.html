@@ -67,26 +67,26 @@
             <div class="field-meta">
               <span class="char-hint"><span id="char-count">0</span>/200</span>
             </div>
-            <div class="year-filter" role="group" aria-label="Filtrar por ano">
-              <label class="year-filter-label" for="year-filter">Ano</label>
-              <select id="year-filter" name="year" class="year-select">
-                <option value="">Todos</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-                <option value="2023">2023</option>
-                <option value="2022">2022</option>
-                <option value="2021">2021</option>
-                <option value="2020">2020</option>
-                <option value="2019">2019</option>
-                <option value="2018">2018</option>
-                <option value="2017">2017</option>
-              </select>
-            </div>
-            <div class="actions">
+            <div class="actions search-actions">
               <button type="submit" id="submit-btn" class="btn-primary">
                 Buscar documentos
               </button>
+              <div class="year-filter" role="group" aria-label="Filtrar por ano">
+                <label class="year-filter-label" for="year-filter">Ano</label>
+                <select id="year-filter" name="year" class="year-select">
+                  <option value="">Todos</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                  <option value="2023">2023</option>
+                  <option value="2022">2022</option>
+                  <option value="2021">2021</option>
+                  <option value="2020">2020</option>
+                  <option value="2019">2019</option>
+                  <option value="2018">2018</option>
+                  <option value="2017">2017</option>
+                </select>
+              </div>
             </div>
           </form>
 
@@ -132,25 +132,27 @@
               required
             ></textarea>
             <p class="char-hint"><span id="char-count-mobile">0</span>/200</p>
-            <div class="year-filter" role="group" aria-label="Filtrar por ano">
-              <label class="year-filter-label" for="year-filter-mobile">Ano</label>
-              <select id="year-filter-mobile" name="year" class="year-select">
-                <option value="">Todos</option>
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-                <option value="2024">2024</option>
-                <option value="2023">2023</option>
-                <option value="2022">2022</option>
-                <option value="2021">2021</option>
-                <option value="2020">2020</option>
-                <option value="2019">2019</option>
-                <option value="2018">2018</option>
-                <option value="2017">2017</option>
-              </select>
+            <div class="actions search-actions">
+              <button type="submit" id="submit-btn-mobile" class="btn-primary">
+                Buscar documentos
+              </button>
+              <div class="year-filter" role="group" aria-label="Filtrar por ano">
+                <label class="year-filter-label" for="year-filter-mobile">Ano</label>
+                <select id="year-filter-mobile" name="year" class="year-select">
+                  <option value="">Todos</option>
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2024">2024</option>
+                  <option value="2023">2023</option>
+                  <option value="2022">2022</option>
+                  <option value="2021">2021</option>
+                  <option value="2020">2020</option>
+                  <option value="2019">2019</option>
+                  <option value="2018">2018</option>
+                  <option value="2017">2017</option>
+                </select>
+              </div>
             </div>
-            <button type="submit" id="submit-btn-mobile" class="btn-primary full">
-              Buscar documentos
-            </button>
           </form>
           <p class="recent-label">Buscas recentes</p>
           <ul id="recent-list-mobile" class="recent-list compact" aria-live="polite"></ul>
