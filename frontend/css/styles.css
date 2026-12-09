@@ -112,6 +112,61 @@ body {
   font-weight: 600;
 }
 
+button.card-link {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.card-resumo-btn.is-open {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.card-resumo-panel {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(69, 46, 158, 0.12);
+}
+
+.card-resumo-panel .excerpt-label {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card-resumo-panel .excerpt-label:first-child {
+  margin-top: 0;
+}
+
+.card-resumo-panel .why-summary {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.card-resumo-panel .doc-excerpt {
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-left: 3px solid var(--leaf, #6b4ce6);
+  background: rgba(247, 244, 255, 0.9);
+  border-radius: 0 12px 12px 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+
+.card-resumo-panel .doc-excerpt.is-empty {
+  opacity: 0.75;
+  font-style: italic;
+}
+
 .icon-btn {
   appearance: none;
   border: 0;
