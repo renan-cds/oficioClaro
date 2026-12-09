@@ -31,6 +31,34 @@ STOPWORDS = frozenset(
         "as",
         "os",
         "um",
+        # Ruído de chat que não deve virar âncora FTS/AND estrito
+        "mais",
+    }
+)
+
+# Tokens conversacionais que nunca são distintivos (ainda podem ir ao FTS via query bruta).
+CHAT_NOISE = frozenset(
+    {
+        "diga",
+        "dizer",
+        "diz",
+        "fale",
+        "falar",
+        "fala",
+        "publico",  # “diga mais publico Nome” ≠ busca por “público”
+        "favor",
+        "pf",
+        "pfv",
+        "quero",
+        "preciso",
+        "mostra",
+        "mostrar",
+        "explica",
+        "explicar",
+        "busca",
+        "buscar",
+        "procure",
+        "procurar",
     }
 )
 
@@ -99,7 +127,11 @@ def query_tokens(question: str) -> list[str]:
 
 
 def distinctive_tokens(question: str) -> list[str]:
-    return [t for t in query_tokens(question) if t not in GENERIC_LEGAL]
+    return [
+        t
+        for t in query_tokens(question)
+        if t not in GENERIC_LEGAL and t not in CHAT_NOISE
+    ]
 
 
 # Sobrenomes muito comuns no BR — péssimas âncoras de portal (top-50 poluído).

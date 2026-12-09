@@ -49,3 +49,17 @@ def test_rewrite_query_without_groq_key(monkeypatch):
     assert r.method in {"deterministic", "identity"}
     assert "renan" in r.query.lower()
     assert "fala" not in r.query.lower().split()
+
+
+def test_rewrite_diga_mais_publico_name():
+    r = rewrite_deterministic("diga mais publico Higino Diego")
+    assert r.changed
+    q = r.query.lower()
+    assert "higino" in q
+    assert "diego" in q
+    assert "diga" not in q.split()
+    assert "mais" not in q.split()
+    assert "publico" not in q.split()
+    dist = distinctive_tokens("diga mais publico Higino Diego")
+    assert "higino" in dist and "diego" in dist
+    assert "diga" not in dist and "publico" not in dist

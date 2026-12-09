@@ -134,7 +134,13 @@ def _rerank_results(question: str, results: list[dict[str, Any]]) -> list[dict[s
 
 
 def _fts_query(question: str) -> str:
-    from backend.retrieval.match_policy import GENERIC_LEGAL, legal_stem, normalize
+    from backend.retrieval.match_policy import (
+        CHAT_NOISE,
+        GENERIC_LEGAL,
+        STOPWORDS,
+        legal_stem,
+        normalize,
+    )
 
     raw_tokens = TOKEN_RE.findall(question)
     useful: list[str] = []
@@ -143,9 +149,11 @@ def _fts_query(question: str) -> str:
         cleaned = _sanitize_token(token)
         if len(cleaned) <= 2:
             continue
+        norm = normalize(cleaned)
+        if norm in STOPWORDS or norm in CHAT_NOISE:
+            continue
         # Aspas simples protegem acentos/tokens compostos no MATCH.
         useful.append(f'"{cleaned}"' if " " in cleaned else cleaned)
-        norm = normalize(cleaned)
         # B4: stems jurídicos (exoneração → exoner*) no FTS5.
         if norm in GENERIC_LEGAL or legal_stem(norm) != norm:
             stem = legal_stem(norm)
