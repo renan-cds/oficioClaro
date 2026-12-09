@@ -444,6 +444,18 @@
         });
         document.getElementById("detail-pane-documento")?.classList.remove("hidden");
         document.getElementById("detail-pane-resumo")?.classList.add("hidden");
+        window.OficioClaroUsage?.track?.("card_open", {
+          document_id: docId || null,
+          page_number: pageNum || null,
+          title: String(title || "").slice(0, 120),
+        });
+        if (canInApp) {
+          window.OficioClaroUsage?.track?.("pdf_view", {
+            document_id: docId || null,
+            page_number: pageNum || null,
+            in_app: true,
+          });
+        }
         onDetailScreen({ title, snippet, url: downloadUrl });
       });
     }
@@ -517,6 +529,11 @@
         const yearSource =
           layout === "mobile" && yearMobile ? yearMobile : yearDesktop;
         const year = yearSource && yearSource.value ? yearSource.value : undefined;
+        window.OficioClaroUsage?.track?.("search_submit", {
+          query: String(query).slice(0, 200),
+          year: year || null,
+          layout,
+        });
         const payload = await window.OficioClaroSearch.searchActs(query, {
           apiOrigin,
           fast: true,
@@ -536,6 +553,15 @@
         if (resultsEl) {
           resultsEl.innerHTML = renderResponseHtml(payload, { layout, query });
         }
+        const cards = payload.result_cards || payload.acts || [];
+        window.OficioClaroUsage?.track?.("search_result", {
+          query: String(query).slice(0, 200),
+          query_resolved: (payload.query_resolved || "").slice(0, 200) || null,
+          rewrite_method: payload.rewrite_method || null,
+          status: payload.status || null,
+          result_count: cards.length,
+          year: year || null,
+        });
         if (onResultsScreen) onResultsScreen(payload);
         if (modePill) {
           if (payload.mode === "locator_pmb" || payload.mode === "locator") {

@@ -1,11 +1,13 @@
 /**
  * Pesquisa de adoção / disposição a pagar.
- * Botão "Feedback" sempre visível; formulário em dialog.
- * Trava: localStorage + cookie no servidor (1 resposta por visitante).
+ * Nome obrigatório (localStorage) + opinião opcional.
+ * Tester: nome "TESTE OficioClaro" ou ?tester=1 → is_test no servidor.
  */
 (function () {
   const STORAGE_KEY = "oficio_claro_feedback_v1";
   const CLIENT_KEY = "oficio_claro_feedback_cid";
+  const NAME_KEY = "oficio_claro_display_name";
+  const TESTER_NAME = "TESTE OficioClaro";
 
   function uuid() {
     if (window.crypto?.randomUUID) return window.crypto.randomUUID().replaceAll("-", "");
@@ -23,6 +25,31 @@
     } catch {
       return uuid();
     }
+  }
+
+  function getStoredName() {
+    try {
+      return (localStorage.getItem(NAME_KEY) || "").trim();
+    } catch {
+      return "";
+    }
+  }
+
+  function storeName(name) {
+    const cleaned = String(name || "").trim().slice(0, 80);
+    try {
+      if (cleaned) localStorage.setItem(NAME_KEY, cleaned);
+    } catch {
+      /* ignore */
+    }
+    if (window.OficioClaroUsage?.setDisplayName) {
+      window.OficioClaroUsage.setDisplayName(cleaned);
+    }
+    return cleaned;
+  }
+
+  function isTesterName(name) {
+    return String(name || "").trim().toLowerCase() === TESTER_NAME.toLowerCase();
   }
 
   function readLocalDone() {
@@ -43,6 +70,7 @@
           answered: true,
           adopt_daily: payload.adopt_daily,
           would_pay: payload.would_pay,
+          display_name: payload.display_name,
           at: Date.now(),
         })
       );
@@ -51,12 +79,28 @@
     }
   }
 
-  function panelHtml() {
+  function panelHtml(savedName) {
+    const nameVal = escapeAttr(savedName || "");
     return `
       <div class="feedback-inner">
         <p class="feedback-kicker">Sua opinião (1 vez)</p>
         <h3 class="feedback-title">Isso ajudaria no seu trabalho?</h3>
-        <p class="feedback-sub">Duas perguntas rápidas — resposta definitiva.</p>
+        <p class="feedback-sub">Nome obrigatório · comentário opcional · resposta definitiva.</p>
+
+        <label class="feedback-field">
+          <span class="feedback-field-label">Seu nome <em>(obrigatório)</em></span>
+          <input
+            type="text"
+            class="feedback-input"
+            name="display_name"
+            data-feedback-name
+            maxlength="80"
+            required
+            autocomplete="name"
+            placeholder="Como você se chama?"
+            value="${nameVal}"
+          />
+        </label>
 
         <fieldset class="feedback-q" data-q="adopt_daily">
           <legend>Você usaria o Ofício Claro no dia a dia de trabalho?</legend>
@@ -74,6 +118,18 @@
           </div>
         </fieldset>
 
+        <label class="feedback-field">
+          <span class="feedback-field-label">Comentário <em>(opcional)</em></span>
+          <textarea
+            class="feedback-textarea"
+            name="opinion_text"
+            data-feedback-opinion
+            maxlength="2000"
+            rows="3"
+            placeholder="O que achou? O que esperava ver?"
+          ></textarea>
+        </label>
+
         <button type="button" class="btn-primary full feedback-submit" disabled>
           Enviar respostas
         </button>
@@ -86,16 +142,27 @@
     `;
   }
 
+  function escapeAttr(value) {
+    return String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;");
+  }
+
   function bindPanel(panel) {
     const state = { adopt_daily: null, would_pay: null };
     const submitBtn = panel.querySelector(".feedback-submit");
     const msg = panel.querySelector(".feedback-msg");
     const formBlock = panel.querySelector(".feedback-inner");
     const doneBlock = panel.querySelector(".feedback-done");
+    const nameInput = panel.querySelector("[data-feedback-name]");
+    const opinionInput = panel.querySelector("[data-feedback-opinion]");
 
     function refreshSubmit() {
       if (!submitBtn) return;
-      submitBtn.disabled = state.adopt_daily === null || state.would_pay === null;
+      const nameOk = (nameInput?.value || "").trim().length >= 2;
+      submitBtn.disabled =
+        !nameOk || state.adopt_daily === null || state.would_pay === null;
     }
 
     function showDone() {
@@ -110,7 +177,17 @@
       if (formBlock) formBlock.hidden = false;
       if (doneBlock) doneBlock.hidden = true;
       panel.dataset.state = "open";
+      refreshSubmit();
     }
+
+    nameInput?.addEventListener("input", () => {
+      storeName(nameInput.value);
+      refreshSubmit();
+    });
+    nameInput?.addEventListener("change", () => {
+      storeName(nameInput.value);
+      refreshSubmit();
+    });
 
     panel.querySelectorAll(".feedback-q").forEach((fieldset) => {
       const key = fieldset.dataset.q;
@@ -129,6 +206,17 @@
     submitBtn?.addEventListener("click", async () => {
       if (submitBtn.disabled || panel.dataset.state === "done") return;
       if (state.adopt_daily === null || state.would_pay === null) return;
+      const displayName = storeName(nameInput?.value || "");
+      if (displayName.length < 2) {
+        if (msg) {
+          msg.hidden = false;
+          msg.dataset.kind = "error";
+          msg.textContent = "Informe seu nome para enviar.";
+        }
+        nameInput?.focus();
+        return;
+      }
+      const opinionText = (opinionInput?.value || "").trim();
 
       const dialog = document.getElementById("feedback-confirm");
       if (!dialog || typeof dialog.showModal !== "function") {
@@ -140,8 +228,10 @@
         const summary = dialog.querySelector("[data-feedback-summary]");
         if (summary) {
           summary.textContent =
+            `Nome: ${displayName} · ` +
             `Uso no dia a dia: ${state.adopt_daily ? "Sim" : "Não"} · ` +
-            `Pagaria: ${state.would_pay ? "Sim" : "Não"}`;
+            `Pagaria: ${state.would_pay ? "Sim" : "Não"}` +
+            (opinionText ? " · Com comentário" : "");
         }
         const confirmed = await new Promise((resolve) => {
           const onClose = () => {
@@ -162,19 +252,24 @@
         msg.dataset.kind = "loading";
       }
 
+      const payload = {
+        adopt_daily: state.adopt_daily,
+        would_pay: state.would_pay,
+        display_name: displayName,
+        opinion_text: opinionText || null,
+        client_id: getClientId(),
+        is_test: isTesterName(displayName) || window.OficioClaroUsage?.isTester?.() || false,
+      };
+
       try {
         const res = await fetch("/api/feedback", {
           method: "POST",
           headers: { "Content-Type": "application/json", Accept: "application/json" },
           credentials: "same-origin",
-          body: JSON.stringify({
-            adopt_daily: state.adopt_daily,
-            would_pay: state.would_pay,
-            client_id: getClientId(),
-          }),
+          body: JSON.stringify(payload),
         });
         if (res.status === 409) {
-          writeLocalDone(state);
+          writeLocalDone(payload);
           showDone();
           return;
         }
@@ -182,7 +277,14 @@
           const detail = await res.json().catch(() => ({}));
           throw new Error(detail.detail || `Erro ${res.status}`);
         }
-        writeLocalDone(state);
+        writeLocalDone(payload);
+        window.OficioClaroUsage?.track?.("feedback_submit", {
+          adopt_daily: payload.adopt_daily,
+          would_pay: payload.would_pay,
+          has_opinion: Boolean(opinionText),
+          is_test: payload.is_test,
+        });
+        window.OficioClaroUsage?.flush?.();
         showDone();
       } catch (err) {
         if (msg) {
@@ -195,12 +297,14 @@
       }
     });
 
+    refreshSubmit();
     return { showDone, showForm };
   }
 
   async function syncStatus(apis) {
     const local = readLocalDone();
     if (local?.answered) {
+      if (local.display_name) storeName(local.display_name);
       apis.forEach((api) => api.showDone());
       return true;
     }
@@ -218,10 +322,12 @@
           /* ignore */
         }
       }
+      if (data.display_name) storeName(data.display_name);
       if (data.answered) {
         writeLocalDone({
           adopt_daily: data.adopt_daily,
           would_pay: data.would_pay,
+          display_name: data.display_name,
         });
         apis.forEach((api) => api.showDone());
         return true;
@@ -239,6 +345,7 @@
     } else {
       sheet.setAttribute("open", "");
     }
+    window.OficioClaroUsage?.track?.("feedback_open", {});
   }
 
   function closeSheet(sheet) {
@@ -260,8 +367,14 @@
 
     fab.hidden = false;
 
+    // ?tester=1 pré-preenche o nome padronizado.
+    if (window.OficioClaroUsage?.isTester?.() && !getStoredName()) {
+      storeName(TESTER_NAME);
+    }
+
+    const savedName = getStoredName();
     const apis = panels.map((panel) => {
-      panel.innerHTML = panelHtml();
+      panel.innerHTML = panelHtml(savedName);
       return bindPanel(panel);
     });
 
@@ -270,7 +383,6 @@
       btn.addEventListener("click", () => closeSheet(sheet));
     });
     sheet.addEventListener("click", (event) => {
-      // Clique no backdrop (o próprio dialog) fecha.
       if (event.target === sheet) closeSheet(sheet);
     });
 
