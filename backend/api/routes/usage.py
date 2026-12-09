@@ -9,9 +9,10 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Cookie, Header, Response
+from fastapi import APIRouter, Cookie, Header, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
+from backend.api.rate_limit import enforce_rate_limit
 from backend.api.routes.feedback import (
     COOKIE_NAME,
     TESTER_DISPLAY_NAME,
@@ -130,12 +131,14 @@ class UsageSummary(BaseModel):
 
 @router.post("/events", response_model=UsageAck)
 def post_usage_events(
+    request: Request,
     batch: UsageBatchIn,
     response: Response,
     oc_fb_id: str | None = Cookie(default=None, alias=COOKIE_NAME),
     user_agent: str | None = Header(default=None, alias="User-Agent"),
 ) -> UsageAck:
     """Recebe 1+ eventos do cliente (busca, PDF, feedback, etc.)."""
+    enforce_rate_limit(request, "usage")
     cid = _resolve_client_id(batch.client_id, oc_fb_id)
     _set_cookie(response, cid)
     batch_name = _normalize_name(batch.display_name) if batch.display_name else ""

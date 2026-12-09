@@ -10,6 +10,10 @@ from fastapi.testclient import TestClient
 from backend.api.main import app
 from backend.api.routes.feedback import TESTER_DISPLAY_NAME
 
+CID_A = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+CID_B = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+CID_T = "cccccccccccccccccccccccccccccccc"
+
 
 @pytest.fixture()
 def feedback_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
@@ -21,7 +25,6 @@ def feedback_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
 
 
 def test_feedback_submit_once_then_lock(feedback_client: TestClient) -> None:
-    client_id = "testclientabcdef0123456789"
     first = feedback_client.post(
         "/api/feedback",
         json={
@@ -29,7 +32,7 @@ def test_feedback_submit_once_then_lock(feedback_client: TestClient) -> None:
             "would_pay": False,
             "display_name": "Maria Silva",
             "opinion_text": "Ajudou a achar a portaria.",
-            "client_id": client_id,
+            "client_id": CID_A,
         },
     )
     assert first.status_code == 200
@@ -41,11 +44,13 @@ def test_feedback_submit_once_then_lock(feedback_client: TestClient) -> None:
     assert body["is_test"] is False
 
     status = feedback_client.get(
-        "/api/feedback/status", params={"client_id": client_id}
+        "/api/feedback/status", params={"client_id": CID_A}
     )
     assert status.status_code == 200
     assert status.json()["answered"] is True
-    assert status.json()["display_name"] == "Maria Silva"
+    # GET /status não devolve PII (nome/opinião).
+    assert status.json().get("display_name") is None
+    assert status.json().get("opinion_text") is None
 
     second = feedback_client.post(
         "/api/feedback",
@@ -53,7 +58,7 @@ def test_feedback_submit_once_then_lock(feedback_client: TestClient) -> None:
             "adopt_daily": False,
             "would_pay": True,
             "display_name": "Maria Silva",
-            "client_id": client_id,
+            "client_id": CID_A,
         },
     )
     assert second.status_code == 409
@@ -73,7 +78,7 @@ def test_feedback_requires_name(feedback_client: TestClient) -> None:
             "adopt_daily": True,
             "would_pay": True,
             "display_name": " ",
-            "client_id": "testclientname00000000001",
+            "client_id": CID_B,
         },
     )
     assert res.status_code == 422
@@ -86,7 +91,7 @@ def test_tester_name_excluded_from_stats(feedback_client: TestClient) -> None:
             "adopt_daily": True,
             "would_pay": True,
             "display_name": TESTER_DISPLAY_NAME,
-            "client_id": "testclienttester000000001",
+            "client_id": CID_T,
         },
     )
     stats = feedback_client.get("/api/feedback/stats")
@@ -95,3 +100,18 @@ def test_tester_name_excluded_from_stats(feedback_client: TestClient) -> None:
         "/api/feedback/stats", params={"include_tests": True}
     )
     assert with_tests.json()["total"] == 1
+
+
+def test_feedback_rejects_weak_client_id(feedback_client: TestClient) -> None:
+    res = feedback_client.post(
+        "/api/feedback",
+        json={
+            "adopt_daily": True,
+            "would_pay": False,
+            "display_name": "Ana",
+            "client_id": "short",
+        },
+    )
+    # client_id fraco é ignorado; um UUID novo é gerado e a resposta grava.
+    assert res.status_code == 200
+    assert len(res.json()["client_id"]) == 32

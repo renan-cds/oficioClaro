@@ -4,18 +4,22 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from backend.api.safe_paths import safe_data_file, sanitize_document_id
 from backend.ingestion.downloader import load_manifest
 from backend.paths import RAW_DIR
 
 
 def local_pdf_path(document_id: str) -> Path | None:
-    path = RAW_DIR / f"{document_id}.pdf"
-    return path if path.is_file() else None
+    path = safe_data_file(RAW_DIR, document_id, ".pdf")
+    return path if path is not None and path.is_file() else None
 
 
 def official_source_url(document_id: str) -> str | None:
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        return None
     manifest = load_manifest()
-    entry = (manifest.get("documents") or {}).get(document_id)
+    entry = (manifest.get("documents") or {}).get(doc_id)
     if entry and entry.get("source_url"):
         return str(entry["source_url"])
     return None

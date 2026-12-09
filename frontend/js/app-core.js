@@ -20,6 +20,44 @@
       .replaceAll('"', "&quot;");
   }
 
+  /**
+   * Preenche o bloco "Trecho na página": texto ou tabela (quadro nome/matrícula).
+   */
+  function renderExcerptInto(el, data, fallbackText) {
+    if (!el) return;
+    const kind = data && data.excerpt_kind;
+    const rows = (data && data.excerpt_rows) || [];
+    const headers = (data && data.excerpt_headers) || [];
+    const focus = (data && data.excerpt_focus) || [];
+    if (kind === "table" && rows.length) {
+      const focusKey = focus.length >= 2 ? `${focus[0]}|${focus[1]}` : "";
+      const head =
+        headers.length >= 2
+          ? `<thead><tr><th>${escapeHtml(headers[0])}</th><th>${escapeHtml(
+              headers[1]
+            )}</th></tr></thead>`
+          : "";
+      const body = rows
+        .map((row) => {
+          const name = String((row && row[0]) || "");
+          const code = String((row && row[1]) || "");
+          const isFocus = focusKey && `${name}|${code}` === focusKey;
+          return `<tr class="${isFocus ? "is-focus-row" : ""}"><td>${escapeHtml(
+            name
+          )}</td><td>${escapeHtml(code)}</td></tr>`;
+        })
+        .join("");
+      el.classList.remove("is-empty");
+      el.classList.add("is-table");
+      el.innerHTML = `<table class="excerpt-table">${head}<tbody>${body}</tbody></table>`;
+      return;
+    }
+    const text = ((data && data.excerpt) || fallbackText || "").trim();
+    el.classList.remove("is-table");
+    el.textContent = text || "Não há trecho indexado para este resultado.";
+    el.classList.toggle("is-empty", !text);
+  }
+
   function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
@@ -390,10 +428,7 @@
             snippet = card.dataset.cardSnippet || "";
           }
           if (excerptEl) {
-            excerptEl.textContent = snippet.trim()
-              ? snippet.trim()
-              : "Não há trecho indexado para este resultado.";
-            excerptEl.classList.toggle("is-empty", !snippet.trim());
+            renderExcerptInto(excerptEl, null, snippet);
           }
           if (whyEl) {
             whyEl.textContent = "";
@@ -409,8 +444,7 @@
           }
           if (statusEl) {
             statusEl.hidden = false;
-            statusEl.textContent =
-              "Montando resumo com a página atual e as vizinhas…";
+            statusEl.textContent = "Montando resumo da ocorrência…";
           }
           const params = new URLSearchParams({
             document_id: docId,
@@ -440,9 +474,8 @@
                 whyEl.hidden = false;
                 whyEl.textContent = data.summary;
               }
-              if (excerptEl && data.excerpt) {
-                excerptEl.textContent = data.excerpt;
-                excerptEl.classList.remove("is-empty");
+              if (excerptEl) {
+                renderExcerptInto(excerptEl, data, snippet);
               }
             })
             .catch(() => {
@@ -500,7 +533,7 @@
             if (detailPdfStatus) detailPdfStatus.hidden = false;
             activePdfJob = window.OficioClaroPdf.renderInApp(inAppUrl, detailPdfPages, {
               page: pageNum || 1,
-              pageRadius: 1,
+              pageRadius: 0,
               onStatus(msg) {
                 if (!detailPdfStatus) return;
                 if (msg) {
@@ -533,10 +566,14 @@
           }
         }
         if (detailSummary) {
-          detailSummary.textContent = snippet.trim()
-            ? snippet.trim()
-            : "Não há trecho indexado para este resultado. Abra o documento para conferir o PDF.";
-          detailSummary.classList.toggle("is-empty", !snippet.trim());
+          if (snippet.trim()) {
+            renderExcerptInto(detailSummary, null, snippet);
+          } else {
+            detailSummary.classList.remove("is-table");
+            detailSummary.textContent =
+              "Não há trecho indexado para este resultado. Abra o documento para conferir o PDF.";
+            detailSummary.classList.add("is-empty");
+          }
         }
         if (detailWhySummary) {
           detailWhySummary.textContent = "";
@@ -564,14 +601,13 @@
           !openResumo
         );
 
-        // Resumo = páginas N-1, N, N+1 em torno da ocorrência do termo.
+        // Resumo contextual (texto das páginas vizinhas só no backend).
         const searchQuery = (queryInput?.value || "").trim();
         if (docId && pageNum && searchQuery && detailWhySummary) {
           const token = ++activeSummaryToken;
           if (detailWhyStatus) {
             detailWhyStatus.hidden = false;
-            detailWhyStatus.textContent =
-              "Montando resumo com a página atual e as vizinhas…";
+            detailWhyStatus.textContent = "Montando resumo da ocorrência…";
           }
           const params = new URLSearchParams({
             document_id: docId,
@@ -593,9 +629,8 @@
                 detailWhySummary.hidden = false;
                 detailWhySummary.textContent = data.summary;
               }
-              if (data.excerpt && detailSummary) {
-                detailSummary.textContent = data.excerpt;
-                detailSummary.classList.remove("is-empty");
+              if (detailSummary) {
+                renderExcerptInto(detailSummary, data, snippet);
               }
             })
             .catch(() => {

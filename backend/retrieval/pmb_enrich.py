@@ -8,8 +8,10 @@ import os
 import re
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
+from backend.api.safe_paths import safe_data_file, sanitize_document_id
+from backend.api.url_allowlist import is_allowed_pdf_url
 from backend.paths import EXTRACTED_DIR, RAW_DIR
 from backend.retrieval.match_policy import (
     excerpt_from_text,
@@ -50,8 +52,8 @@ def document_id_from_pdf_url(url: str) -> str | None:
 
 
 def _load_extracted_pages(document_id: str) -> list[dict[str, Any]]:
-    path = EXTRACTED_DIR / f"{document_id}.json"
-    if not path.is_file():
+    path = safe_data_file(EXTRACTED_DIR, document_id, ".json")
+    if path is None or not path.is_file():
         return []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -60,28 +62,60 @@ def _load_extracted_pages(document_id: str) -> list[dict[str, Any]]:
     return list(data.get("pages") or [])
 
 
+def _fetch_allowed_pdf(url: str):
+    """GET https só em hosts allowlist; revalida cada redirect (anti-SSRF)."""
+    import httpx
+
+    current = url.split("#")[0].split("?")[0]
+    with httpx.Client(timeout=90.0, follow_redirects=False) as client:
+        for _ in range(5):
+            if not is_allowed_pdf_url(current):
+                logger.warning("enrich blocked URL (allowlist/SSRF): %s", current)
+                return None
+            resp = client.get(current)
+            if resp.is_redirect:
+                loc = resp.headers.get("location")
+                if not loc:
+                    return None
+                current = urljoin(current, loc)
+                continue
+            resp.raise_for_status()
+            return resp
+    return None
+
+
 def _ensure_pdf(document_id: str, url: str) -> Path | None:
-    pdf = RAW_DIR / f"{document_id}.pdf"
+    doc_id = sanitize_document_id(document_id)
+    pdf = safe_data_file(RAW_DIR, doc_id or "", ".pdf") if doc_id else None
+    if pdf is None:
+        return None
     if pdf.is_file():
         return pdf
     if not enrich_download_enabled():
         return None
+    if not is_allowed_pdf_url(url.split("#")[0]):
+        logger.warning("enrich skip download — URL fora da allowlist: %s", url)
+        return None
     try:
-        import httpx
+        import httpx  # noqa: F401
     except ImportError:
         return None
     try:
-        with httpx.Client(timeout=90.0, follow_redirects=True) as client:
-            resp = client.get(url.split("#")[0])
-            resp.raise_for_status()
-            if not resp.content.startswith(b"%PDF"):
-                return None
-            RAW_DIR.mkdir(parents=True, exist_ok=True)
-            pdf.write_bytes(resp.content)
-            logger.info("enrich downloaded %s (%s bytes)", document_id, len(resp.content))
-            return pdf
+        resp = _fetch_allowed_pdf(url)
+        if resp is None:
+            return None
+        if not resp.content.startswith(b"%PDF"):
+            return None
+        # Limite defensivo (~25 MiB) para não encher o volume.
+        if len(resp.content) > 25 * 1024 * 1024:
+            logger.warning("enrich PDF too large for %s", doc_id)
+            return None
+        RAW_DIR.mkdir(parents=True, exist_ok=True)
+        pdf.write_bytes(resp.content)
+        logger.info("enrich downloaded %s (%s bytes)", doc_id, len(resp.content))
+        return pdf
     except Exception as exc:  # noqa: BLE001
-        logger.warning("enrich download fail %s: %s", document_id, exc)
+        logger.warning("enrich download fail %s: %s", doc_id, exc)
         return None
 
 
@@ -91,9 +125,14 @@ def _scan_pdf_pages(
     url: str | None = None,
     max_pages: int = 80,
 ) -> list[dict[str, Any]]:
-    pdf = RAW_DIR / f"{document_id}.pdf"
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        return []
+    pdf = safe_data_file(RAW_DIR, doc_id, ".pdf")
+    if pdf is None:
+        return []
     if not pdf.is_file() and url:
-        pdf_path = _ensure_pdf(document_id, url)
+        pdf_path = _ensure_pdf(doc_id, url)
         if not pdf_path:
             return []
         pdf = pdf_path

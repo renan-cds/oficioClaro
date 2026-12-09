@@ -6,10 +6,11 @@ import json
 import os
 from typing import Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from backend.api.rate_limit import enforce_rate_limit
 from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
 from backend.generation.result_cards import act_to_result_card
@@ -76,16 +77,28 @@ class SearchResponse(BaseModel):
 
 @router.get("/person")
 def person_timeline(
-    q: str,
+    request: Request,
+    q: str = "",
     limit: int = 50,
     municipality: str | None = "Bauru",
 ) -> dict[str, Any]:
     """Timeline cronológica de menções a um nome (B8)."""
-    if not q.strip():
+    enforce_rate_limit(request, "search")
+    query = (q or "").strip()[:200]
+    if not query:
         return {"status": "error", "answer": "Parâmetro q obrigatório.", "acts": []}
+    guard = assess_query_guard(query)
+    if guard.blocked:
+        return {
+            "status": guard.status,
+            "answer": guard.answer,
+            "acts": [],
+            "refusal_reason": guard.refusal_reason,
+            "result_cards": [],
+        }
     limit = max(1, min(limit, 80))
     payload = build_person_timeline(
-        q.strip(), limit=limit, municipality=municipality
+        query, limit=limit, municipality=municipality
     )
     acts = payload.get("acts") or []
     cards = [act_to_result_card(act) for act in acts[:limit]]
@@ -204,13 +217,15 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
 
 
 @router.post("/search", response_model=SearchResponse)
-def search(body: SearchRequest) -> SearchResponse:
+def search(request: Request, body: SearchRequest) -> SearchResponse:
+    enforce_rate_limit(request, "search")
     return _run_search(body)
 
 
 @router.post("/query")
-def query_unified(body: SearchRequest) -> dict[str, Any]:
+def query_unified(request: Request, body: SearchRequest) -> dict[str, Any]:
     """Rota única: protocolo → locate; resto → search."""
+    enforce_rate_limit(request, "search")
     blocked = _guard_response(body.query)
     if blocked is not None:
         return blocked.model_dump()
@@ -231,7 +246,8 @@ def query_unified(body: SearchRequest) -> dict[str, Any]:
 
 
 @router.post("/search/stream")
-def search_stream(body: SearchRequest) -> StreamingResponse:
+def search_stream(request: Request, body: SearchRequest) -> StreamingResponse:
+    enforce_rate_limit(request, "search")
     """
     SSE com progresso real: emite `stage` conforme o retrieve avança
     (callback sincronizado via fila) e `result` ao final.

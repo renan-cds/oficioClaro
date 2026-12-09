@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from backend.api.safe_paths import safe_data_file, sanitize_document_id
 from backend.indexing.database import connect, db_path
 from backend.paths import EXTRACTED_DIR, RAW_DIR
 
@@ -15,8 +16,8 @@ logger = logging.getLogger(__name__)
 
 
 def _from_extracted(document_id: str) -> dict[int, str]:
-    path = EXTRACTED_DIR / f"{document_id}.json"
-    if not path.is_file():
+    path = safe_data_file(EXTRACTED_DIR, document_id, ".json")
+    if path is None or not path.is_file():
         return {}
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -35,7 +36,8 @@ def _from_extracted(document_id: str) -> dict[int, str]:
 
 
 def _from_chunks(document_id: str, pages: list[int]) -> dict[int, str]:
-    if not pages:
+    doc_id = sanitize_document_id(document_id)
+    if not pages or not doc_id:
         return {}
     out: dict[int, str] = {}
     try:
@@ -50,7 +52,7 @@ def _from_chunks(document_id: str, pages: list[int]) -> dict[int, str]:
                 WHERE document_id = ? AND page_number = ?
                 ORDER BY chunk_id
                 """,
-                (document_id, page),
+                (doc_id, page),
             ).fetchall()
             parts = [(row["text"] or "").strip() for row in rows if row["text"]]
             if parts:
@@ -65,8 +67,8 @@ def _from_chunks(document_id: str, pages: list[int]) -> dict[int, str]:
 
 
 def _from_pdf(document_id: str, pages: list[int]) -> dict[int, str]:
-    pdf = RAW_DIR / f"{document_id}.pdf"
-    if not pdf.is_file() or not pages:
+    pdf = safe_data_file(RAW_DIR, document_id, ".pdf")
+    if pdf is None or not pdf.is_file() or not pages:
         return {}
     try:
         import fitz  # PyMuPDF
@@ -106,7 +108,7 @@ def load_adjacent_pages(
     Carrega texto das páginas em torno do hit.
     Preferência: extracted JSON → chunks SQLite → PDF bruto.
     """
-    doc_id = (document_id or "").strip()
+    doc_id = sanitize_document_id(document_id) or ""
     wanted = adjacent_page_numbers(page, radius=radius)
     if not doc_id or not wanted:
         return {

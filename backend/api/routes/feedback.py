@@ -7,20 +7,28 @@ para não misturar com métricas reais.
 
 from __future__ import annotations
 
+import os
+import re
 import sqlite3
 import time
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Cookie, Header, HTTPException, Response
+from fastapi import APIRouter, Cookie, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
 
+from backend.api.rate_limit import enforce_rate_limit
 from backend.paths import DATA_DIR
 
 router = APIRouter(prefix="/api/feedback", tags=["feedback"])
 
 COOKIE_NAME = "oc_fb_id"
 _DB_PATH = DATA_DIR / "catalog" / "adoption_feedback.sqlite"
+# UUID hex (32) ou UUID canônico; evita IDs curtos adivinháveis.
+_CLIENT_ID_RE = re.compile(
+    r"^(?:[0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$",
+    re.IGNORECASE,
+)
 
 # Nome padronizado do usuário de testes — nunca entra nos totais “reais”.
 TESTER_DISPLAY_NAME = "TESTE OficioClaro"
@@ -75,9 +83,9 @@ def _normalize_client_id(raw: str | None) -> str | None:
     if not raw:
         return None
     value = str(raw).strip()[:64]
-    if len(value) < 8:
+    if not _CLIENT_ID_RE.fullmatch(value):
         return None
-    return value
+    return value.lower().replace("-", "")
 
 
 def _normalize_name(raw: str | None) -> str:
@@ -122,6 +130,7 @@ class FeedbackStatus(BaseModel):
     client_id: str
     adopt_daily: bool | None = None
     would_pay: bool | None = None
+    # PII só no POST de submit (eco ao autor). GET /status não devolve nome/opinião.
     display_name: str | None = None
     opinion_text: str | None = None
     is_test: bool | None = None
@@ -154,6 +163,15 @@ def _resolve_client_id(
     )
 
 
+def _cookie_secure() -> bool:
+    if os.getenv("OFICIO_COOKIE_SECURE", "").strip().lower() in ("1", "true", "yes"):
+        return True
+    if os.getenv("OFICIO_COOKIE_SECURE", "").strip().lower() in ("0", "false", "no"):
+        return False
+    # Fly / HTTPS em produção.
+    return bool((os.getenv("FLY_APP_NAME") or "").strip())
+
+
 def _set_cookie(response: Response, client_id: str) -> None:
     response.set_cookie(
         key=COOKIE_NAME,
@@ -161,12 +179,17 @@ def _set_cookie(response: Response, client_id: str) -> None:
         max_age=60 * 60 * 24 * 400,
         httponly=True,
         samesite="lax",
-        secure=False,
+        secure=_cookie_secure(),
         path="/",
     )
 
 
-def _row_to_status(cid: str, row: sqlite3.Row | None) -> FeedbackStatus:
+def _row_to_status(
+    cid: str,
+    row: sqlite3.Row | None,
+    *,
+    include_pii: bool = False,
+) -> FeedbackStatus:
     if not row:
         return FeedbackStatus(answered=False, client_id=cid)
     keys = row.keys()
@@ -175,32 +198,52 @@ def _row_to_status(cid: str, row: sqlite3.Row | None) -> FeedbackStatus:
         client_id=cid,
         adopt_daily=bool(row["adopt_daily"]),
         would_pay=bool(row["would_pay"]),
-        display_name=row["display_name"] if "display_name" in keys else None,
-        opinion_text=row["opinion_text"] if "opinion_text" in keys else None,
+        display_name=(
+            (row["display_name"] if "display_name" in keys else None)
+            if include_pii
+            else None
+        ),
+        opinion_text=(
+            (row["opinion_text"] if "opinion_text" in keys else None)
+            if include_pii
+            else None
+        ),
         is_test=bool(row["is_test"]) if "is_test" in keys else False,
     )
 
 
 @router.get("/status", response_model=FeedbackStatus)
 def feedback_status(
+    request: Request,
     response: Response,
     client_id: str | None = None,
     oc_fb_id: str | None = Cookie(default=None, alias=COOKIE_NAME),
 ) -> FeedbackStatus:
-    cid = _resolve_client_id(client_id, oc_fb_id)
+    enforce_rate_limit(request, "feedback")
+    # Preferir cookie HttpOnly; query client_id só se coincidir / sem cookie.
+    cookie_cid = _normalize_client_id(oc_fb_id)
+    query_cid = _normalize_client_id(client_id)
+    if cookie_cid and query_cid and cookie_cid != query_cid:
+        # Não deixa um client_id de query sobrescrever o cookie (IDOR).
+        cid = cookie_cid
+    else:
+        cid = cookie_cid or query_cid or uuid.uuid4().hex
     _set_cookie(response, cid)
     with _connect() as conn:
         row = _lookup(conn, cid)
-    return _row_to_status(cid, row)
+    # Status público: sem nome/opinião (PII).
+    return _row_to_status(cid, row, include_pii=False)
 
 
 @router.post("", response_model=FeedbackStatus)
 def submit_feedback(
+    request: Request,
     payload: FeedbackSubmit,
     response: Response,
     oc_fb_id: str | None = Cookie(default=None, alias=COOKIE_NAME),
     user_agent: str | None = Header(default=None, alias="User-Agent"),
 ) -> FeedbackStatus:
+    enforce_rate_limit(request, "feedback")
     cid = _resolve_client_id(payload.client_id, oc_fb_id)
     _set_cookie(response, cid)
     name = _normalize_name(payload.display_name)
