@@ -429,12 +429,22 @@
             : "Não há trecho indexado para este resultado. Abra o documento para conferir o PDF.";
           detailSummary.classList.toggle("is-empty", !snippet.trim());
         }
-        // Sempre abrir na aba Documento (PDF nítido da página do trecho)
+        // Com trecho: abre em Resumo; sem trecho: vai direto ao Documento/PDF.
+        const openResumo = Boolean(snippet.trim());
         document.querySelectorAll("[data-detail-tab]").forEach((t) => {
-          t.classList.toggle("is-active", t.dataset.detailTab === "documento");
+          t.classList.toggle(
+            "is-active",
+            t.dataset.detailTab === (openResumo ? "resumo" : "documento")
+          );
         });
-        document.getElementById("detail-pane-documento")?.classList.remove("hidden");
-        document.getElementById("detail-pane-resumo")?.classList.add("hidden");
+        document.getElementById("detail-pane-documento")?.classList.toggle(
+          "hidden",
+          openResumo
+        );
+        document.getElementById("detail-pane-resumo")?.classList.toggle(
+          "hidden",
+          !openResumo
+        );
         window.OficioClaroUsage?.track?.("card_open", {
           document_id: docId || null,
           page_number: pageNum || null,
