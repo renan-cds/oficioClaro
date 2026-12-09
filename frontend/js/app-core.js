@@ -512,6 +512,16 @@
         return;
       }
 
+      if (
+        window.OficioClaroUsage?.requireNameForSearch &&
+        !window.OficioClaroUsage.requireNameForSearch(layout)
+      ) {
+        setStatus("Informe seu nome antes de buscar.", "error");
+        if (resultsEl) resultsEl.innerHTML = "";
+        hideProcessSteps();
+        return;
+      }
+
       submitBtn.disabled = true;
       if (resultsEl) resultsEl.innerHTML = "";
       setStatus("");
