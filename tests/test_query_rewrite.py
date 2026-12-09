@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from backend.retrieval.match_policy import distinctive_tokens
-from backend.retrieval.query_rewrite import rewrite_deterministic, rewrite_query
+from backend.retrieval.query_rewrite import (
+    is_single_word_query,
+    looks_chatty,
+    rewrite_deterministic,
+    rewrite_query,
+    validate_groq_query,
+)
 
 
 def test_rewrite_me_fala_corpassi():
@@ -43,6 +49,24 @@ def test_punctuation_not_in_distinctive():
     assert "corpassi." not in dist
 
 
+def test_single_word_skips_rewrite():
+    assert is_single_word_query("corpassi")
+    r = rewrite_query("corpassi")
+    assert r.method == "identity"
+    assert r.query == "corpassi"
+    assert not looks_chatty("corpassi")
+
+
+def test_clean_name_not_chatty():
+    assert not looks_chatty("Higino Diego")
+    assert not looks_chatty("ana beatriz corpassi")
+
+
+def test_chat_phrase_is_chatty():
+    assert looks_chatty("diga mais publico Higino Diego")
+    assert looks_chatty("me fala sobre renan costa dos santos")
+
+
 def test_rewrite_query_without_groq_key(monkeypatch):
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     r = rewrite_query("me fala sobre renan costa dos santos")
@@ -63,3 +87,40 @@ def test_rewrite_diga_mais_publico_name():
     dist = distinctive_tokens("diga mais publico Higino Diego")
     assert "higino" in dist and "diego" in dist
     assert "diga" not in dist and "publico" not in dist
+
+
+def test_validate_groq_rejects_invented_name():
+    assert (
+        validate_groq_query(
+            "diga mais publico Higino Diego",
+            "Maria da Silva inventada",
+        )
+        is None
+    )
+
+
+def test_validate_groq_accepts_grounded_name():
+    out = validate_groq_query(
+        "diga mais publico Higino Diego",
+        "Higino Diego",
+    )
+    assert out is not None
+    assert "higino" in out.lower()
+    assert "diego" in out.lower()
+
+
+def test_rewrite_query_uses_groq_when_chatty(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    monkeypatch.setenv("OFICIO_GROQ_REWRITE", "1")
+
+    def fake_groq(question: str) -> str | None:
+        assert "Higino" in question
+        return "Higino Diego"
+
+    monkeypatch.setattr(
+        "backend.retrieval.query_rewrite._groq_rewrite", fake_groq
+    )
+    r = rewrite_query("diga mais publico Higino Diego")
+    assert r.method == "groq"
+    assert "higino" in r.query.lower()
+    assert "diga" not in r.query.lower().split()
