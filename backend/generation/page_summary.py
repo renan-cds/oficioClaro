@@ -46,13 +46,14 @@ _CONCURSO_TITLE_RE = re.compile(
     r"EDITAL DE CONVOCA[CÇ][AÃ]O PARA PROVA OBJETIVA"
     r"(?:\s+E ENTREGA DE T[IÍ]TULOS)?"
     r"(?:\s+DO CONCURSO P[UÚ]BLICO)?"
-    r"(?:\s+PARA O CARGO(?: EFETIVO)? DE\s+([^.\n]{8,160}?))?"
-    r"(?:\s*[-–—]\s*EDITAL\s*([\d./]+))?",
-    re.IGNORECASE,
+    r"(?:\s+PARA O CARGO(?: EFETIVO)? DE\s+(.+?))?"
+    r"(?:\s*[-–—]\s*EDITAL\s*([\d./]+))",
+    re.IGNORECASE | re.DOTALL,
 )
 _CONCURSO_CARGO_RE = re.compile(
     r"(?:inscritos no |regido pelo )?"
-    r"Concurso P[uú]blico para o Cargo(?: Efetivo)? de\s+([^,.\n]{8,140})",
+    r"Concurso P[uú]blico para o Cargo(?: Efetivo)? de\s+"
+    r"([^,.\n]{8,140}?)(?=\s+para a realiza|\s*[,.]|\s+nos termos|\s+Edital|$)",
     re.IGNORECASE,
 )
 _EDITAL_NUM_RE = re.compile(r"\bEdital\s*(?:n[ºo°\.]*\s*)?(\d{1,3}/\d{4})\b", re.I)
@@ -239,7 +240,7 @@ def infer_roster_purpose(*texts: str) -> str | None:
     edital = None
     if title:
         cargo = re.sub(r"\s+", " ", (title.group(1) or "")).strip(" .;-–—")
-        edital = title.group(2)
+        edital = (title.group(2) or "").strip(" .;")
     if not cargo:
         m = _CONCURSO_CARGO_RE.search(blob)
         if m:
