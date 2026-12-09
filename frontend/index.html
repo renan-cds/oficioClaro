@@ -63,6 +63,7 @@
               maxlength="80"
               autocomplete="name"
               placeholder="Como você se chama?"
+              aria-required="true"
             />
             <p class="visitor-identity-error" data-name-required-msg hidden>
               Digite seu nome para buscar documentos.
@@ -71,7 +72,7 @@
           <h2 id="ask-heading" class="panel-title">
             Qual informação você precisa encontrar?
           </h2>
-          <form id="search-form" class="search-form" autocomplete="off">
+          <form id="search-form" class="search-form" autocomplete="off" novalidate>
             <label class="sr-only" for="query">Sua pergunta</label>
             <textarea
               id="query"
@@ -80,7 +81,7 @@
               rows="4"
               maxlength="200"
               placeholder="Ex.: decreto que nomeia os membros do Conselho Municipal de Saúde"
-              required
+              aria-required="true"
             ></textarea>
             <div class="field-meta">
               <span class="char-hint"><span id="char-count">0</span>/200</span>
@@ -151,6 +152,7 @@
               maxlength="80"
               autocomplete="name"
               placeholder="Como você se chama?"
+              aria-required="true"
             />
             <p class="visitor-identity-error" data-name-required-msg hidden>
               Digite seu nome para buscar documentos.
@@ -158,14 +160,14 @@
           </div>
           <h2 class="screen-title">Buscar documentos</h2>
           <p class="screen-sub">Até 200 caracteres</p>
-          <form id="search-form-mobile" class="search-form" autocomplete="off">
+          <form id="search-form-mobile" class="search-form" autocomplete="off" novalidate>
             <textarea
               id="query-mobile"
               class="query-field"
               rows="4"
               maxlength="200"
               placeholder="Qual decreto ou portaria você precisa?"
-              required
+              aria-required="true"
             ></textarea>
             <p class="char-hint"><span id="char-count-mobile">0</span>/200</p>
             <div class="actions search-actions">

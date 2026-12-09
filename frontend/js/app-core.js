@@ -500,6 +500,16 @@
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+
+      // Nome primeiro: sem HTML required no form (novalidate), para o aviso
+      // customizado aparecer em vez do balão nativo só na pergunta.
+      if (!window.OficioClaroUsage?.requireNameForSearch?.(layout)) {
+        setStatus("Informe seu nome antes de buscar.", "error");
+        if (resultsEl) resultsEl.innerHTML = "";
+        hideProcessSteps();
+        return;
+      }
+
       let query = (queryInput?.value || "").trim();
       if (query.length > QUERY_MAX) {
         query = query.slice(0, QUERY_MAX);
@@ -507,16 +517,7 @@
       }
       if (!query) {
         setStatus("Digite uma pergunta sobre o Diário Oficial.", "error");
-        if (resultsEl) resultsEl.innerHTML = "";
-        hideProcessSteps();
-        return;
-      }
-
-      if (
-        window.OficioClaroUsage?.requireNameForSearch &&
-        !window.OficioClaroUsage.requireNameForSearch(layout)
-      ) {
-        setStatus("Informe seu nome antes de buscar.", "error");
+        queryInput?.focus();
         if (resultsEl) resultsEl.innerHTML = "";
         hideProcessSteps();
         return;
