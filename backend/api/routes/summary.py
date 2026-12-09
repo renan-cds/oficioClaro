@@ -1,0 +1,41 @@
+"""Resumo contextual da ocorrência (páginas N-1, N, N+1)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from backend.generation.page_summary import summarize_hit_context
+
+router = APIRouter(prefix="/api", tags=["summary"])
+
+
+class SummaryResponse(BaseModel):
+    document_id: str
+    page: int
+    pages_used: list[int] = Field(default_factory=list)
+    query: str
+    summary: str
+    excerpt: str = ""
+    mode: str = "deterministic"
+    source: str = "none"
+
+
+@router.get("/summary", response_model=SummaryResponse)
+def get_page_summary(
+    document_id: str = Query(..., min_length=3, max_length=120),
+    page: int = Query(..., ge=1, le=5000),
+    query: str = Query(..., min_length=1, max_length=200),
+) -> dict[str, Any]:
+    """Explica por que o termo aparece, com base nas páginas vizinha/atual/próxima."""
+    payload = summarize_hit_context(
+        document_id=document_id.strip(),
+        page=page,
+        query=query.strip(),
+        radius=1,
+    )
+    if payload.get("source") == "none" and not (payload.get("summary") or "").strip():
+        raise HTTPException(status_code=404, detail="Texto das páginas indisponível")
+    return payload

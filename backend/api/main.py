@@ -14,6 +14,7 @@ from backend.api.routes.feedback import router as feedback_router
 from backend.api.routes.usage import router as usage_router
 from backend.api.routes.locate import router as locate_router
 from backend.api.routes.search import router as search_router
+from backend.api.routes.summary import router as summary_router
 from backend.paths import ROOT
 
 
@@ -55,6 +56,7 @@ app.include_router(locate_router)
 app.include_router(documents_router)
 app.include_router(feedback_router)
 app.include_router(usage_router)
+app.include_router(summary_router)
 
 FRONTEND_DIR = ROOT / "frontend"
 DESIGN_DIR = ROOT / "docs" / "design"

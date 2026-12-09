@@ -242,11 +242,14 @@
     const detailTitle = document.getElementById("detail-title");
     const detailBody = document.getElementById("detail-body");
     const detailSummary = document.getElementById("detail-summary");
+    const detailWhySummary = document.getElementById("detail-why-summary");
+    const detailWhyStatus = document.getElementById("detail-why-status");
     const detailPdfWrap = document.getElementById("detail-pdf-wrap");
     const detailPdfPages = document.getElementById("detail-pdf-pages");
     const detailPdfStatus = document.getElementById("detail-pdf-status");
     const detailPdfHint = document.getElementById("detail-pdf-hint");
     let activePdfJob = null;
+    let activeSummaryToken = 0;
 
     paintRecentList(recentEl, queryInput, charCountEl, layout);
 
@@ -429,8 +432,17 @@
             : "Não há trecho indexado para este resultado. Abra o documento para conferir o PDF.";
           detailSummary.classList.toggle("is-empty", !snippet.trim());
         }
-        // Com trecho: abre em Resumo; sem trecho: vai direto ao Documento/PDF.
-        const openResumo = Boolean(snippet.trim());
+        if (detailWhySummary) {
+          detailWhySummary.textContent = "";
+          detailWhySummary.hidden = true;
+        }
+        if (detailWhyStatus) {
+          detailWhyStatus.hidden = true;
+          detailWhyStatus.textContent = "";
+        }
+
+        // Com trecho/doc: abre em Resumo; senão Documento/PDF.
+        const openResumo = Boolean(snippet.trim() || (docId && pageNum));
         document.querySelectorAll("[data-detail-tab]").forEach((t) => {
           t.classList.toggle(
             "is-active",
@@ -445,6 +457,51 @@
           "hidden",
           !openResumo
         );
+
+        // Resumo = páginas N-1, N, N+1 em torno da ocorrência do termo.
+        const searchQuery = (queryInput?.value || "").trim();
+        if (docId && pageNum && searchQuery && detailWhySummary) {
+          const token = ++activeSummaryToken;
+          if (detailWhyStatus) {
+            detailWhyStatus.hidden = false;
+            detailWhyStatus.textContent =
+              "Montando resumo com a página atual e as vizinhas…";
+          }
+          const params = new URLSearchParams({
+            document_id: docId,
+            page: String(pageNum),
+            query: searchQuery.slice(0, 200),
+          });
+          fetch(`/api/summary?${params.toString()}`, {
+            headers: { Accept: "application/json" },
+            credentials: "same-origin",
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (token !== activeSummaryToken || !data) return;
+              if (detailWhyStatus) {
+                detailWhyStatus.hidden = true;
+                detailWhyStatus.textContent = "";
+              }
+              if (data.summary) {
+                detailWhySummary.hidden = false;
+                detailWhySummary.textContent = data.summary;
+              }
+              if (data.excerpt && detailSummary) {
+                detailSummary.textContent = data.excerpt;
+                detailSummary.classList.remove("is-empty");
+              }
+            })
+            .catch(() => {
+              if (token !== activeSummaryToken) return;
+              if (detailWhyStatus) {
+                detailWhyStatus.hidden = false;
+                detailWhyStatus.textContent =
+                  "Não foi possível montar o resumo contextual agora.";
+              }
+            });
+        }
+
         window.OficioClaroUsage?.track?.("card_open", {
           document_id: docId || null,
           page_number: pageNum || null,
