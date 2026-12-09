@@ -344,7 +344,7 @@
       }, 700);
       // Fallback se o stream não emitir estágios (protocolo / locate).
       if (/\d{5,}/.test(String(query || "").trim())) {
-        renderProcessSteps(2, "consultando portal oficial da PMB…");
+        renderProcessSteps(2, "ampliando a busca…");
       }
     }
 
