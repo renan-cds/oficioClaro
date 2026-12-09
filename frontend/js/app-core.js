@@ -104,11 +104,6 @@
     const pageNum = card.page_number != null ? String(card.page_number) : "";
     // encodeURIComponent evita quebrar o atributo com aspas/quebras de linha do trecho
     const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${encodeURIComponent(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}" data-card-doc="${escapeHtml(docId)}" data-card-page="${escapeHtml(pageNum)}"`;
-    const hint =
-      card.pdf_mirrored === false && card.official_url
-        ? `<p class="hint">PDF ainda não disponível aqui — o download abre a publicação oficial.</p>`
-        : "";
-
     // Mobile (B): lista compacta — toque abre o documento no app
     if (opts.layout === "mobile") {
       return `
@@ -121,7 +116,6 @@
           ${snippet ? `<p class="card-snippet">${escapeHtml(snippet)}</p>` : ""}
         </div>
         <span class="card-link card-link-pdf" aria-hidden="true">Abrir</span>
-        ${hint}
       </article>`;
     }
 
@@ -143,7 +137,6 @@
             <a class="card-link secondary" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer" download>Baixar</a>
           </div>
         </div>
-        ${hint}
       </article>
     `;
   }
@@ -426,9 +419,7 @@
             }
             if (detailPdfHint) {
               detailPdfHint.hidden = false;
-              detailPdfHint.textContent = mirrored
-                ? "Use Salvar PDF para abrir o arquivo."
-                : "PDF ainda não disponível neste servidor — Salvar PDF abre a publicação oficial.";
+              detailPdfHint.textContent = "Use Salvar PDF para abrir o arquivo.";
             }
           }
         }
