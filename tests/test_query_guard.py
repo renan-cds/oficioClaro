@@ -12,7 +12,7 @@ def test_pipoca_out_of_scope():
     assert result.refusal_reason == "out_of_scope_topic"
     resp = build_deterministic_response("o que voce sabe de pipoca", [])
     assert resp["refusal_reason"] == "out_of_scope_topic"
-    assert "Diário Oficial" in resp["answer"]
+    assert "documentos oficiais" in resp["answer"].lower()
     assert resp["acts"] == []
 
 

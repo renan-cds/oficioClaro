@@ -162,9 +162,9 @@ def generate_search_response(
         validated["confidence"] = "none"
         validated["refusal_reason"] = "pmb_no_distinctive_match"
         validated["answer"] = (
-            f"O portal da PMB não devolveu nenhum trecho com todos os termos "
-            f"identificadores de “{resolved_q}” (evitamos mostrar homônimos). "
-            "Confira a grafia do nome ou busque no site oficial do DOM."
+            f"Não encontrei trecho com todos os termos identificadores de "
+            f"“{resolved_q}” (evitamos mostrar homônimos). "
+            "Confira a grafia do nome ou refine a busca."
         )
     elif pmb_mode and mode == "deterministic":
         # Espelho local / extracted: manter texto determinístico (não fingir

@@ -239,8 +239,8 @@ def validate_response(
             return {
                 "status": "not_found",
                 "answer": (
-                    "Não foi possível validar evidências suficientes no corpus "
-                    "indexado do Diário Oficial do Município de Bauru."
+                    "Não foi possível validar evidências suficientes nas "
+                    "publicações indexadas de Bauru."
                 ),
                 "acts": [],
                 "confidence": "none",

@@ -1,6 +1,6 @@
 """Guard-rails de entrada: fora de contexto, abuso e prompts maliciosos.
 
-Mantém o Ofício Claro focado em busca no Diário Oficial de Bauru —
+Mantém o Ofício Claro focado em achar atos oficiais publicados em Bauru —
 não é chatbot de conhecimento geral.
 """
 
@@ -132,15 +132,15 @@ _MALICIOUS_RE = re.compile(
 )
 
 _OFFTOPIC_ANSWER = (
-    "Esta pergunta não parece uma busca no Diário Oficial do Município de Bauru. "
-    "O Ofício Claro localiza decretos, portarias, nomeações, exonerações e outros "
-    "atos publicados — não responde a perguntas gerais ou fora desse contexto."
+    "Esta pergunta não parece uma busca por documentos oficiais. "
+    "O Ofício Claro encontra decretos, portarias, nomeações, exonerações e outros "
+    "atos publicados em Bauru — não responde a perguntas gerais ou fora desse contexto."
 )
 
 _MALICIOUS_ANSWER = (
-    "Não posso atender a esse tipo de pedido. Use o Ofício Claro para consultar "
-    "publicações oficiais do Diário Oficial de Bauru (por exemplo: nome de servidor, "
-    "tipo de ato, número de decreto/portaria ou protocolo)."
+    "Não posso atender a esse tipo de pedido. Use o Ofício Claro para encontrar "
+    "publicações oficiais de Bauru (por exemplo: nome de servidor, tipo de ato, "
+    "número de decreto/portaria ou protocolo)."
 )
 
 _OFFTOPIC_HINT = (

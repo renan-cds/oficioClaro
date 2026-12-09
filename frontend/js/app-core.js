@@ -7,7 +7,7 @@
 
   const PIPELINE_STEPS = [
     { id: "understand", label: "Entendendo sua pergunta" },
-    { id: "corpus", label: "Consultando os repositórios (DOM)" },
+    { id: "corpus", label: "Consultando os repositórios" },
     { id: "rag", label: "Localizando documentos relevantes" },
     { id: "organize", label: "Organizando os resultados" },
   ];
@@ -106,7 +106,7 @@
     const extra = ` data-card-title="${escapeHtml(title)}" data-card-url="${escapeHtml(pdfUrl)}" data-card-viewer="${escapeHtml(viewer)}" data-card-download="${escapeHtml(downloadUrl)}" data-card-snippet="${encodeURIComponent(snippet)}" data-card-mirrored="${mirrored ? "1" : "0"}" data-card-doc="${escapeHtml(docId)}" data-card-page="${escapeHtml(pageNum)}"`;
     const hint =
       card.pdf_mirrored === false && card.official_url
-        ? `<p class="hint">PDF ainda não espelhado — download depende do portal.</p>`
+        ? `<p class="hint">PDF ainda não disponível aqui — o download abre a publicação oficial.</p>`
         : "";
 
     // Mobile (B): lista compacta — toque abre o documento no app
@@ -428,7 +428,7 @@
               detailPdfHint.hidden = false;
               detailPdfHint.textContent = mirrored
                 ? "Use Salvar PDF para abrir o arquivo."
-                : "PDF ainda não espelhado neste servidor — Salvar PDF abre o portal da prefeitura.";
+                : "PDF ainda não disponível neste servidor — Salvar PDF abre a publicação oficial.";
             }
           }
         }
@@ -490,7 +490,7 @@
       if (banner) banner.hidden = false;
       if (statusEl) {
         setStatus(
-          "Modo demo (Pages): só o índice estático — sem paridade com o portal PMB.",
+          "Modo demo (Pages): só o índice estático — busca limitada nesta versão.",
           "error"
         );
       }
@@ -516,7 +516,7 @@
         if (queryInput) queryInput.value = query;
       }
       if (!query) {
-        setStatus("Digite uma pergunta sobre o Diário Oficial.", "error");
+        setStatus("Digite o que você precisa encontrar.", "error");
         queryInput?.focus();
         if (resultsEl) resultsEl.innerHTML = "";
         hideProcessSteps();
@@ -576,14 +576,14 @@
         if (onResultsScreen) onResultsScreen(payload);
         if (modePill) {
           if (payload.mode === "locator_pmb" || payload.mode === "locator") {
-            modePill.textContent = "portal PMB";
+            modePill.textContent = "localizador";
           } else if (payload.mode === "ollama") {
             modePill.textContent = "com IA";
           } else if (payload.mode === "search_pmb") {
             modePill.textContent =
               (payload.enriched_count || 0) > 0
-                ? "portal PMB + PDF"
-                : "portal PMB";
+                ? "busca ampliada + PDF"
+                : "busca ampliada";
           } else {
             modePill.textContent = "busca rápida";
           }

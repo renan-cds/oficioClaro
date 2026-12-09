@@ -5,16 +5,16 @@
 (function () {
   const STAGE_LABELS = {
     classify: "Entendendo sua pergunta",
-    local_index: "Consultando o espelho local",
-    local_done: "Espelho local consultado",
+    local_index: "Consultando o índice",
+    local_done: "Índice consultado",
     pmb_portal: "Ampliando a busca",
-    pmb_filter: "Filtrando trechos do portal",
-    pmb_enrich: "Lendo PDF espelhado para achar o nome",
-    pmb_enrich_done: "Enriquecimento do PDF concluído",
-    pmb_done: "Portal PMB consultado",
-    pmb_unavailable: "Portal PMB indisponível nesta rede",
-    pmb_empty: "Portal sem resultados",
-    skip_pmb: "Busca só no espelho local",
+    pmb_filter: "Filtrando trechos encontrados",
+    pmb_enrich: "Lendo PDF para localizar o trecho",
+    pmb_enrich_done: "Leitura do PDF concluída",
+    pmb_done: "Busca ampliada concluída",
+    pmb_unavailable: "Fonte adicional indisponível",
+    pmb_empty: "Sem resultados adicionais",
+    skip_pmb: "Busca no índice local",
     done: "Organizando os resultados",
   };
 
