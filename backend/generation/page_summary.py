@@ -22,14 +22,46 @@ _ACT_HEAD_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Nome em maiúsculas + matrícula/código numérico (quadro/lista do DOM).
-_ROSTER_ROW_RE = re.compile(
-    r"([A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ '`.\-]{3,90}?)\s+(\d{7,12})\b"
+_NAME_TOKEN = r"[A-ZÁÉÍÓÚÂÊÔÃÕÇ][A-ZÁÉÍÓÚÂÊÔÃÕÇ '`.\-]{3,90}?"
+# Nome + código (ordem comum em texto achatado).
+_ROSTER_NAME_CODE_RE = re.compile(rf"({_NAME_TOKEN})\s+(\d{{7,12}})\b")
+# Código + nome (comum em listas INSCRIÇÃO/NOME do DOM).
+_ROSTER_CODE_NAME_RE = re.compile(
+    rf"(?m)^\s*(\d{{7,12}})\s*\n\s*({_NAME_TOKEN})\s*$"
 )
+_ROSTER_CODE_NAME_FLAT_RE = re.compile(
+    rf"\b(\d{{7,12}})\s+({_NAME_TOKEN})(?=\s+\d{{7,12}}\b|\s*$)"
+)
+
+_INSCRICAO_HEADER_RE = re.compile(
+    r"INSCRI[CÇ][AÃ]O\s*(?:\n|\s)+NOME",
+    re.IGNORECASE,
+)
+_MATRICULA_HEADER_RE = re.compile(
+    r"\bMATR[IÍ]CULA\b",
+    re.IGNORECASE,
+)
+
+_CONCURSO_TITLE_RE = re.compile(
+    r"EDITAL DE CONVOCA[CÇ][AÃ]O PARA PROVA OBJETIVA"
+    r"(?:\s+E ENTREGA DE T[IÍ]TULOS)?"
+    r"(?:\s+DO CONCURSO P[UÚ]BLICO)?"
+    r"(?:\s+PARA O CARGO(?: EFETIVO)? DE\s+([^.\n]{8,160}?))?"
+    r"(?:\s*[-–—]\s*EDITAL\s*([\d./]+))?",
+    re.IGNORECASE,
+)
+_CONCURSO_CARGO_RE = re.compile(
+    r"(?:inscritos no |regido pelo )?"
+    r"Concurso P[uú]blico para o Cargo(?: Efetivo)? de\s+([^,.\n]{8,140})",
+    re.IGNORECASE,
+)
+_EDITAL_NUM_RE = re.compile(r"\bEdital\s*(?:n[ºo°\.]*\s*)?(\d{1,3}/\d{4})\b", re.I)
+_PROVA_RE = re.compile(r"\bPROVA OBJETIVA\b", re.I)
+_SALA_RE = re.compile(r"\bSALA\s+(\d{2,4})\b", re.I)
 
 _MAX_PAGE_CHARS = 2800
 _MAX_WINDOW = 280
-_MAX_SUMMARY_CHARS = 520
+_MAX_SUMMARY_CHARS = 640
 
 
 def _clip(text: str, limit: int = _MAX_PAGE_CHARS) -> str:
@@ -92,23 +124,85 @@ def _clean_roster_name(name: str) -> str:
     return re.sub(r"\s+", " ", (name or "").strip(" .-"))
 
 
+def _valid_roster_name(name: str) -> bool:
+    if len(name) < 5 or " " not in name:
+        return False
+    if _ACT_HEAD_RE.search(name):
+        return False
+    # Evita cabeçalhos/salas.
+    if re.search(r"\b(?:SALA|ANDAR|INSCRI|NOME|QUADRO)\b", name, re.I):
+        return False
+    return True
+
+
+def detect_code_role(*texts: str) -> str:
+    """Papel do número ao lado do nome: inscrição de concurso ou matrícula."""
+    blob = "\n".join(t for t in texts if t)
+    if _INSCRICAO_HEADER_RE.search(blob) or re.search(
+        r"\bINSCRI[CÇ][AÃ]O\b", blob, re.I
+    ):
+        if _PROVA_RE.search(blob) or re.search(r"\bCONCURSO\b", blob, re.I):
+            return "inscricao"
+        return "inscricao"
+    if _MATRICULA_HEADER_RE.search(blob):
+        return "matricula"
+    return "codigo"
+
+
+def _code_role_label(role: str) -> str:
+    return {
+        "inscricao": "número de inscrição",
+        "matricula": "matrícula funcional",
+        "codigo": "código",
+    }.get(role, "código")
+
+
+def _excerpt_headers_for_role(role: str) -> list[str]:
+    if role == "inscricao":
+        return ["Nome", "Inscrição"]
+    if role == "matricula":
+        return ["Nome", "Matrícula"]
+    return ["Nome", "Código"]
+
+
 def extract_roster_rows(text: str) -> list[tuple[str, str]]:
-    """Extrai pares (nome, código) de listas/quadros achatados no texto do PDF."""
+    """Extrai pares (nome, código). Prefere ordem código→nome em listas INSCRIÇÃO/NOME."""
     rows: list[tuple[str, str]] = []
     seen: set[tuple[str, str]] = set()
-    for match in _ROSTER_ROW_RE.finditer(text or ""):
-        name = _clean_roster_name(match.group(1))
-        code = match.group(2)
-        if len(name) < 5 or " " not in name:
-            continue
-        # Evita capturar cabeçalhos tipo "LEI COMPLEMENTAR 0000000001".
-        if _ACT_HEAD_RE.search(name):
-            continue
+
+    def add(name: str, code: str) -> None:
+        name = _clean_roster_name(name)
+        if not _valid_roster_name(name):
+            return
         key = (normalize(name), code)
         if key in seen:
-            continue
+            return
         seen.add(key)
         rows.append((name, code))
+
+    prefer_code_first = bool(_INSCRICAO_HEADER_RE.search(text or ""))
+    if prefer_code_first or _ROSTER_CODE_NAME_RE.search(text or ""):
+        for match in _ROSTER_CODE_NAME_RE.finditer(text or ""):
+            add(match.group(2), match.group(1))
+        if len(rows) < 3:
+            for match in _ROSTER_CODE_NAME_FLAT_RE.finditer(text or ""):
+                add(match.group(2), match.group(1))
+    if len(rows) < 3:
+        # Fallback / ordem nome→código.
+        fallback: list[tuple[str, str]] = []
+        seen_fb: set[tuple[str, str]] = set()
+        for match in _ROSTER_NAME_CODE_RE.finditer(text or ""):
+            name = _clean_roster_name(match.group(1))
+            code = match.group(2)
+            if not _valid_roster_name(name):
+                continue
+            key = (normalize(name), code)
+            if key in seen_fb:
+                continue
+            seen_fb.add(key)
+            fallback.append((name, code))
+        if len(fallback) > len(rows):
+            return fallback
     return rows
 
 
@@ -128,15 +222,92 @@ def _match_roster_index(rows: list[tuple[str, str]], query: str) -> int | None:
             best_i = i
     if best_i is None or best_score <= 0:
         return None
-    # Exige pelo menos metade das âncoras (nomes compostos).
     need = max(1, (len(anchors) + 1) // 2)
     if best_score < need:
         return None
     return best_i
 
 
+def infer_roster_purpose(*texts: str) -> str | None:
+    """Para que serve o quadro (ex.: convocação para prova de concurso)."""
+    blob = "\n".join(t for t in texts if t)
+    if not blob.strip():
+        return None
+
+    title = _CONCURSO_TITLE_RE.search(blob)
+    cargo = None
+    edital = None
+    if title:
+        cargo = re.sub(r"\s+", " ", (title.group(1) or "")).strip(" .;-–—")
+        edital = title.group(2)
+    if not cargo:
+        m = _CONCURSO_CARGO_RE.search(blob)
+        if m:
+            cargo = re.sub(r"\s+", " ", m.group(1)).strip(" .;-–—")
+            cargo = re.split(r"\s+para a realiza", cargo, flags=re.I)[0].strip()
+    if not edital:
+        # Preferir edital próximo de "prova objetiva" / desenvolvimento de sistemas.
+        nums = _EDITAL_NUM_RE.findall(blob)
+        if nums:
+            # Heurística: o edital da convocação costuma aparecer perto de PROVA OBJETIVA.
+            near = re.search(
+                r"PROVA OBJETIVA.{0,120}?Edital\s*(?:n[ºo°\.]*\s*)?(\d{1,3}/\d{4})"
+                r"|Edital\s*(?:n[ºo°\.]*\s*)?(\d{1,3}/\d{4}).{0,120}?PROVA OBJETIVA",
+                blob,
+                re.I | re.S,
+            )
+            if near:
+                edital = near.group(1) or near.group(2)
+            else:
+                edital = nums[-1]
+
+    if cargo and _PROVA_RE.search(blob):
+        purpose = (
+            f"lista de candidatos convocados para a Prova Objetiva do concurso "
+            f"para o cargo de {cargo}"
+        )
+        if edital:
+            purpose += f" (Edital {edital})"
+        return purpose
+
+    if _PROVA_RE.search(blob) and re.search(r"\bCONCURSO\b", blob, re.I):
+        purpose = "lista de candidatos convocados para a Prova Objetiva de concurso público"
+        if edital:
+            purpose += f" (Edital {edital})"
+        return purpose
+
+    if re.search(r"\bNOMEA[CÇ]", blob, re.I):
+        return "lista vinculada a nomeação/convocação de servidores"
+    if re.search(r"\bEXONERA", blob, re.I):
+        return "lista vinculada a exoneração"
+    return None
+
+
+def _sala_near_query(text: str, query: str) -> str | None:
+    anchors = distinctive_tokens(query) or [
+        w for w in normalize(query).split() if len(w) > 2
+    ]
+    if not anchors or not text:
+        return None
+    norm = normalize(text)
+    pos = -1
+    for a in anchors:
+        idx = norm.find(a)
+        if idx >= 0:
+            pos = idx
+            break
+    if pos < 0:
+        return None
+    ratio = len(text) / max(1, len(norm))
+    center = int(pos * ratio)
+    window = text[max(0, center - 250) : center + 120]
+    m = _SALA_RE.search(window)
+    return m.group(1) if m else None
+
+
 def build_excerpt_payload(text: str, query: str) -> dict[str, Any]:
-    """Trecho para a UI: texto curto ou tabela (nome/matrícula) quando o PDF é quadro."""
+    """Trecho para a UI: texto curto ou tabela (nome/código) quando o PDF é quadro."""
+    role = detect_code_role(text)
     rows = extract_roster_rows(text)
     idx = _match_roster_index(rows, query) if rows else None
     if idx is not None and len(rows) >= 3:
@@ -147,7 +318,7 @@ def build_excerpt_payload(text: str, query: str) -> dict[str, Any]:
         return {
             "excerpt": f"{focus_name}  {focus_code}",
             "excerpt_kind": "table",
-            "excerpt_headers": ["Nome", "Matrícula / código"],
+            "excerpt_headers": _excerpt_headers_for_role(role),
             "excerpt_rows": [[n, c] for n, c in slice_rows],
             "excerpt_focus": [focus_name, focus_code],
         }
@@ -172,32 +343,53 @@ def build_deterministic_why_summary(
     page_n = pages.get(hit_page) or ""
     page_prev = pages.get(hit_page - 1) or ""
     page_next = pages.get(hit_page + 1) or ""
+    page_prev2 = pages.get(hit_page - 2) or ""
+    ctx_pages = [page_prev2, page_prev, page_n, page_next]
 
-    # Preferir ato na própria página; depois a seguinte (continuação); por último a anterior.
+    # Preferir ato na própria página; depois a seguinte; por último a anterior.
+    # Evita "LEI" genérica distante quando o bloco é edital/concurso.
     act = (
         _find_act_label(page_n)
-        or _find_act_label(page_next)
         or _find_act_label(page_prev)
+        or _find_act_label(page_prev2)
+        or _find_act_label(page_next)
     )
     kind = classify_act_kind(page_n or page_prev or page_next)
     kind_pt = _kind_label(kind)
 
     roster = extract_roster_rows(page_n)
     roster_i = _match_roster_index(roster, q) if roster else None
+    role = detect_code_role(*ctx_pages)
+    role_label = _code_role_label(role)
+    purpose = infer_roster_purpose(*ctx_pages)
+    sala = _sala_near_query(page_n, q)
 
     parts: list[str] = []
     if roster_i is not None:
         name, code = roster[roster_i]
-        if act:
+        head = (
+            f"“{q}” aparece na página {hit_page} como {name}, "
+            f"com {role_label} {code}"
+        )
+        if purpose:
+            parts.append(f"{head}, na {purpose}.")
+        elif act:
             parts.append(
-                f"“{q}” aparece na página {hit_page} como {name} "
-                f"(matrícula/código {code}), em um quadro de nomes no contexto de {act}."
+                f"{head}, em um quadro de nomes no contexto de {act}."
             )
         else:
+            parts.append(f"{head}, em um quadro/lista de nomes publicados.")
+        if role == "inscricao" and purpose:
             parts.append(
-                f"“{q}” aparece na página {hit_page} como {name} "
-                f"(matrícula/código {code}), em um quadro/lista de nomes publicados."
+                "Esse número identifica a inscrição do candidato no certame "
+                "(não é matrícula funcional de servidor)."
             )
+        elif role == "matricula":
+            parts.append(
+                "A matrícula identifica o vínculo funcional do servidor na publicação."
+            )
+        if sala:
+            parts.append(f"Na lista, a indicação de sala é {sala}.")
     elif act:
         parts.append(f"“{q}” aparece na página {hit_page} no contexto de {act}.")
     elif kind_pt:
@@ -207,40 +399,38 @@ def build_deterministic_why_summary(
     else:
         parts.append(f"“{q}” aparece na página {hit_page} deste documento.")
 
-    # Janela curta só se NÃO for roster (evita o "lixo" de nomes colados).
     if roster_i is None:
         window = _window_around_query(page_n, q, limit=180)
-        if window and normalize(q) not in normalize(window):
-            # Preferir não repetir o nome cru se a janela for só ruído.
-            pass
-        elif window and len(window) <= 180:
-            # Uma frase curta de apoio, sem prefixo "No trecho central:".
+        if window and normalize(q) in normalize(window) and len(window) <= 180:
             clipped = window if len(window) <= 140 else window[:139].rstrip() + "…"
             parts.append(f"Trecho próximo: {clipped}")
 
-    neighbors: list[str] = []
-    if page_prev:
-        prev_act = _find_act_label(page_prev)
-        neighbors.append(
-            f"a página {hit_page - 1}"
-            + (f" ({prev_act})" if prev_act else "")
-        )
-    if page_next:
-        next_act = _find_act_label(page_next)
-        neighbors.append(
-            f"a página {hit_page + 1}"
-            + (f" ({next_act})" if next_act else "")
-        )
-    if neighbors:
-        if len(neighbors) == 1:
-            parts.append(
-                f"O entorno imediato inclui {neighbors[0]}, usada para situar a ocorrência."
+    # Vizinhos só se ainda não explicamos o propósito do quadro.
+    if not purpose:
+        neighbors: list[str] = []
+        if page_prev:
+            prev_act = _find_act_label(page_prev)
+            neighbors.append(
+                f"a página {hit_page - 1}"
+                + (f" ({prev_act})" if prev_act else "")
             )
-        else:
-            parts.append(
-                f"O entorno imediato inclui {neighbors[0]} e {neighbors[1]}, "
-                "usadas para situar a ocorrência."
+        if page_next:
+            next_act = _find_act_label(page_next)
+            neighbors.append(
+                f"a página {hit_page + 1}"
+                + (f" ({next_act})" if next_act else "")
             )
+        if neighbors:
+            if len(neighbors) == 1:
+                parts.append(
+                    f"O entorno imediato inclui {neighbors[0]}, "
+                    "usada para situar a ocorrência."
+                )
+            else:
+                parts.append(
+                    f"O entorno imediato inclui {neighbors[0]} e {neighbors[1]}, "
+                    "usadas para situar a ocorrência."
+                )
 
     text = " ".join(parts)
     if len(text) > _MAX_SUMMARY_CHARS:
@@ -273,11 +463,12 @@ def _summarize_with_groq(
     system = (
         "Você resume publicações oficiais do município de Bauru. "
         "Explique em português, em 2 a 4 frases curtas, por que o termo buscado "
-        "aparece nesse trecho, usando APENAS o texto das páginas fornecidas "
-        "(atual, anterior e próxima). "
-        "Se o termo estiver em uma lista/tabela de nomes com matrícula, diga isso "
-        "e cite só o nome e o código da pessoa buscada — NÃO copie a lista inteira. "
-        "Não invente números, datas, nomes ou atos. "
+        "aparece nesse trecho, usando APENAS o texto das páginas fornecidas. "
+        "Se houver lista com número ao lado do nome, diga se o número é "
+        "INSCRIÇÃO de concurso ou MATRÍCULA funcional e PARA QUE serve aquela lista "
+        "(ex.: convocação para Prova Objetiva do cargo X, Edital Y). "
+        "Cite só o nome e o código da pessoa buscada — NÃO copie a lista inteira. "
+        "Não invente números, datas, nomes, cargos ou atos. "
         "Responda só o resumo, sem markdown e sem colar trechos longos."
     )
     user = (
@@ -288,7 +479,7 @@ def _summarize_with_groq(
     body = {
         "model": model,
         "temperature": 0.2,
-        "max_tokens": 220,
+        "max_tokens": 260,
         "messages": [
             {"role": "system", "content": system},
             {"role": "user", "content": user},
@@ -315,7 +506,6 @@ def _summarize_with_groq(
             return None
         if len(text) > _MAX_SUMMARY_CHARS:
             text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
-        # Rejeita "resumo" que só despeja a lista de nomes.
         if len(extract_roster_rows(text)) >= 4:
             return None
         joined = normalize(" ".join(pages.values()))
@@ -340,8 +530,9 @@ def summarize_hit_context(
     document_id: str,
     page: int,
     query: str,
-    radius: int = 1,
+    radius: int = 2,
 ) -> dict[str, Any]:
+    # radius=2 ajuda a achar o título do edital/cargo nas páginas anteriores.
     packed = load_adjacent_pages(document_id, page, radius=radius)
     pages_raw = {
         int(k): v for k, v in (packed.get("pages") or {}).items() if str(k).isdigit()
@@ -380,10 +571,23 @@ def summarize_hit_context(
         if polished:
             anchors = distinctive_tokens(query) or normalize(query).split()
             norm_sum = normalize(polished)
+            # Exige que o polish diga o papel do número ou o propósito (prova/cargo).
+            purpose_ok = any(
+                token in norm_sum
+                for token in (
+                    "inscri",
+                    "matricula",
+                    "prova",
+                    "concurso",
+                    "cargo",
+                    "convoca",
+                )
+            )
             if any(token_in_text(a, norm_sum) or a in norm_sum for a in anchors if a):
-                summary = polished
-                mode = "groq"
-            elif f"página {hit_page}" in polished.lower() or "pagina" in norm_sum:
+                if purpose_ok or "página" in norm_sum:
+                    summary = polished
+                    mode = "groq"
+            elif f"página {hit_page}" in polished.lower() and purpose_ok:
                 summary = polished
                 mode = "groq"
 
