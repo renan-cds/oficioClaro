@@ -45,7 +45,7 @@ def get_page_summary(
         document_id=doc_id,
         page=page,
         query=query.strip(),
-        radius=1,
+        radius=2,
     )
     if payload.get("source") == "none" and not (payload.get("summary") or "").strip():
         raise HTTPException(status_code=404, detail="Texto das páginas indisponível")
