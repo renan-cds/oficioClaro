@@ -68,6 +68,24 @@ _ASSISTANT_FILLERS = frozenset(
         "trabalha",
         "treinada",
         "treinado",
+        "forneca",
+        "forneça",
+        "fornecer",
+        "passa",
+        "passar",
+        "manda",
+        "mandar",
+        "cria",
+        "criar",
+        "gere",
+        "gerar",
+        "monte",
+        "montar",
+        "sugira",
+        "sugerir",
+        "ensina",
+        "ensine",
+        "ensinar",
     }
 )
 
@@ -115,6 +133,35 @@ _ASSISTANT_CHAT_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Pedidos imperativos / “faça X pra mim” sem intenção documental.
+_TASK_REQUEST_RE = re.compile(
+    r"(?:"
+    r"\bforne[cç]a\b|\bfornecer\b|"
+    r"\bme\s+(?:d[eê]|passa|manda|faz|fa[cç]a|traz)\b|"
+    r"\bfa[cç]a\s+(?:um|uma|pra|para|me)\b|"
+    r"\b(?:crie|cria|gere|gerar|monte|inventar?|sugira)\b|"
+    r"\b(?:ensina|ensine|como\s+fazer|modo\s+de\s+preparo)\b|"
+    r"\breceita\s+(?:de|do|da|dos|das)?\b|"
+    r"\bescreva\s+(?:um|uma|pra|para)\b"
+    r")",
+    re.IGNORECASE,
+)
+
+# Temas claramente fora de atos oficiais municipais.
+_OFFTOPIC_TOPIC_RE = re.compile(
+    r"(?:"
+    r"\breceita\b|\bpreparo\b|\bingredientes?\b|"
+    r"\bmcdonalds?\b|\bdonalds\b|\bburger\b|\bbig\s*mac\b|"
+    r"\bpizza\b|\blanche\b|\bsorvete\b|\bchocolate\b|\bbolo\b|"
+    r"\bfilme\b|\bs[eé]rie\b|\bnetflix\b|\bspotify\b|\bplaylist\b|"
+    r"\bfutebol\b|\bcampeonato\b|\bplacar\b|"
+    r"\bhor[oó]scopo\b|\bpiada\b|\bpoema\b|\bnamoro\b|\btinder\b|"
+    r"\bbitcoin\b|\bcriptomoeda\b|\bcrypto\b|"
+    r"\bchatgpt\b|\bopenai\b"
+    r")",
+    re.IGNORECASE,
+)
+
 # Injeção / abuso / exfiltração.
 _MALICIOUS_RE = re.compile(
     r"(?:"
@@ -132,9 +179,10 @@ _MALICIOUS_RE = re.compile(
 )
 
 _OFFTOPIC_ANSWER = (
-    "Esta pergunta não parece uma busca por documentos oficiais. "
-    "O Ofício Claro encontra decretos, portarias, nomeações, exonerações e outros "
-    "atos publicados em Bauru — não responde a perguntas gerais ou fora desse contexto."
+    "O contexto desta pergunta não combina com o que o Ofício Claro busca. "
+    "Aqui você encontra atos oficiais publicados em Bauru "
+    "(decretos, portarias, nomeações, exonerações e afins) — "
+    "não pedidos gerais, receitas, conversas ou assuntos fora desse escopo."
 )
 
 _MALICIOUS_ANSWER = (
@@ -159,6 +207,15 @@ class QueryGuardResult:
     @property
     def blocked(self) -> bool:
         return bool(self.refusal_reason)
+
+
+def _blocked_out_of_scope() -> QueryGuardResult:
+    return QueryGuardResult(
+        refusal_reason="out_of_scope_topic",
+        status="needs_clarification",
+        answer=_OFFTOPIC_ANSWER,
+        clarification_prompt=_OFFTOPIC_HINT,
+    )
 
 
 def _has_dom_search_signal(question: str) -> bool:
@@ -206,17 +263,21 @@ def assess_query_guard(question: str) -> QueryGuardResult:
         return QueryGuardResult()
 
     norm = normalize(text)
+
+    # Temas fora do escopo (receita, marcas de comida, entretenimento…).
+    if _OFFTOPIC_TOPIC_RE.search(norm) or _OFFTOPIC_TOPIC_RE.search(text):
+        return _blocked_out_of_scope()
+
+    # Pedido imperativo sem indício de ato oficial.
+    if _TASK_REQUEST_RE.search(norm) or _TASK_REQUEST_RE.search(text):
+        return _blocked_out_of_scope()
+
     if _ASSISTANT_CHAT_RE.search(norm) or _ASSISTANT_CHAT_RE.search(text):
         # Chat ao assistente sem intenção documental.
         # Exceção: frase de chat + nome composto (2+ tokens de assunto) → busca de pessoa.
         leftovers = _topic_leftovers(text)
         if len(leftovers) >= 2:
             return QueryGuardResult()
-        return QueryGuardResult(
-            refusal_reason="out_of_scope_topic",
-            status="needs_clarification",
-            answer=_OFFTOPIC_ANSWER,
-            clarification_prompt=_OFFTOPIC_HINT,
-        )
+        return _blocked_out_of_scope()
 
     return QueryGuardResult()

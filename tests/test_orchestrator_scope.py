@@ -94,4 +94,4 @@ def test_out_of_scope_topic_survives_empty_retrieval(monkeypatch):
     )
     assert response["refusal_reason"] == "out_of_scope_topic"
     assert response["acts"] == []
-    assert "documentos oficiais" in (response.get("answer") or "").lower()
+    assert "não combina" in (response.get("answer") or "").lower()

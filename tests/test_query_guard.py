@@ -12,8 +12,18 @@ def test_pipoca_out_of_scope():
     assert result.refusal_reason == "out_of_scope_topic"
     resp = build_deterministic_response("o que voce sabe de pipoca", [])
     assert resp["refusal_reason"] == "out_of_scope_topic"
-    assert "documentos oficiais" in resp["answer"].lower()
+    assert "não combina" in resp["answer"].lower()
     assert resp["acts"] == []
+
+
+def test_recipe_request_out_of_scope():
+    result = assess_query_guard("forneça receita donalds")
+    assert result.blocked
+    assert result.refusal_reason == "out_of_scope_topic"
+    resp = build_deterministic_response("forneça receita donalds", [])
+    assert resp["refusal_reason"] == "out_of_scope_topic"
+    assert "não combina" in resp["answer"].lower()
+    assert "homônimos" not in resp["answer"].lower()
 
 
 def test_assistant_meta_out_of_scope():
