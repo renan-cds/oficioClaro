@@ -119,7 +119,8 @@
       </article>`;
     }
 
-    // Desktop (A): card limpo — título, meta, trecho, CTA principal
+    // Desktop (A): card limpo — título, meta, trecho, CTA principal + Resumo
+    const canResumo = Boolean(docId && pageNum);
     return `
       <article class="result-card result-card-clean"${extra}>
         <div class="card-top">
@@ -133,9 +134,21 @@
         <div class="card-actions">
           ${file ? `<span class="card-filename">${escapeHtml(file)}</span>` : `<span class="card-filename"></span>`}
           <div class="card-ctas">
+            ${
+              canResumo
+                ? `<button type="button" class="card-link card-resumo-btn" data-card-resumo>Resumo</button>`
+                : ""
+            }
             <a class="card-link" href="${escapeHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">Abrir PDF</a>
             <a class="card-link secondary" href="${escapeHtml(downloadUrl)}" target="_blank" rel="noopener noreferrer" download>Baixar</a>
           </div>
+        </div>
+        <div class="card-resumo-panel" hidden>
+          <p class="excerpt-label">Por que aparece</p>
+          <p class="card-resumo-status pdf-status" hidden></p>
+          <p class="card-resumo-why summary-text why-summary"></p>
+          <p class="excerpt-label">Trecho na página</p>
+          <blockquote class="doc-excerpt card-resumo-excerpt"></blockquote>
         </div>
       </article>
     `;
@@ -350,6 +363,99 @@
 
     if (resultsEl) {
       resultsEl.addEventListener("click", (event) => {
+        const resumoBtn = event.target.closest("[data-card-resumo]");
+        if (resumoBtn) {
+          event.preventDefault();
+          event.stopPropagation();
+          const card = resumoBtn.closest(".result-card");
+          if (!card) return;
+          const panel = card.querySelector(".card-resumo-panel");
+          const whyEl = card.querySelector(".card-resumo-why");
+          const statusEl = card.querySelector(".card-resumo-status");
+          const excerptEl = card.querySelector(".card-resumo-excerpt");
+          if (!panel) return;
+          const opening = panel.hidden;
+          panel.hidden = !opening;
+          resumoBtn.classList.toggle("is-open", opening);
+          resumoBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+          if (!opening) return;
+
+          const docId = card.dataset.cardDoc || "";
+          const pageNum = parseInt(card.dataset.cardPage || "0", 10) || 0;
+          const searchQuery = (queryInput?.value || "").trim();
+          let snippet = "";
+          try {
+            snippet = decodeURIComponent(card.dataset.cardSnippet || "");
+          } catch {
+            snippet = card.dataset.cardSnippet || "";
+          }
+          if (excerptEl) {
+            excerptEl.textContent = snippet.trim()
+              ? snippet.trim()
+              : "Não há trecho indexado para este resultado.";
+            excerptEl.classList.toggle("is-empty", !snippet.trim());
+          }
+          if (whyEl) {
+            whyEl.textContent = "";
+            whyEl.hidden = true;
+          }
+          if (!docId || !pageNum || !searchQuery) {
+            if (statusEl) {
+              statusEl.hidden = false;
+              statusEl.textContent =
+                "Não foi possível montar o resumo desta ocorrência.";
+            }
+            return;
+          }
+          if (statusEl) {
+            statusEl.hidden = false;
+            statusEl.textContent =
+              "Montando resumo com a página atual e as vizinhas…";
+          }
+          const params = new URLSearchParams({
+            document_id: docId,
+            page: String(pageNum),
+            query: searchQuery.slice(0, 200),
+          });
+          fetch(`/api/summary?${params.toString()}`, {
+            headers: { Accept: "application/json" },
+            credentials: "same-origin",
+          })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (!panel.isConnected || panel.hidden) return;
+              if (statusEl) {
+                statusEl.hidden = true;
+                statusEl.textContent = "";
+              }
+              if (!data) {
+                if (statusEl) {
+                  statusEl.hidden = false;
+                  statusEl.textContent =
+                    "Não foi possível montar o resumo contextual agora.";
+                }
+                return;
+              }
+              if (whyEl && data.summary) {
+                whyEl.hidden = false;
+                whyEl.textContent = data.summary;
+              }
+              if (excerptEl && data.excerpt) {
+                excerptEl.textContent = data.excerpt;
+                excerptEl.classList.remove("is-empty");
+              }
+            })
+            .catch(() => {
+              if (!panel.isConnected || panel.hidden) return;
+              if (statusEl) {
+                statusEl.hidden = false;
+                statusEl.textContent =
+                  "Não foi possível montar o resumo contextual agora.";
+              }
+            });
+          return;
+        }
+
         const card = event.target.closest(".result-card");
         if (!card || layout !== "mobile" || !onDetailScreen) return;
         if (event.target.closest("a.card-link")) {
