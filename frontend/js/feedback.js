@@ -291,7 +291,12 @@
 
     refreshWho(panel);
     refreshSubmit();
-    return { showDone, showForm, refreshWho, refreshSubmit };
+    return {
+      showDone,
+      showForm,
+      refreshWho: () => refreshWho(panel),
+      refreshSubmit,
+    };
   }
 
   async function syncStatus(apis) {
