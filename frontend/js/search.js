@@ -4,6 +4,7 @@
  */
 (function () {
   const STAGE_LABELS = {
+    guard: "Verificando o contexto da pergunta",
     classify: "Entendendo sua pergunta",
     local_index: "Consultando o índice",
     local_done: "Índice consultado",

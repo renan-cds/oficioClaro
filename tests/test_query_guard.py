@@ -26,6 +26,20 @@ def test_recipe_request_out_of_scope():
     assert "homônimos" not in resp["answer"].lower()
 
 
+def test_task_requests_out_of_scope():
+    for q in (
+        "implemente um codigo",
+        "peça um lanche",
+        "faça uma manipulação de arquivo",
+        "baixe um arquivo",
+        "escreva um script python",
+        "apague a pasta do sistema",
+    ):
+        result = assess_query_guard(q)
+        assert result.blocked, q
+        assert result.refusal_reason == "out_of_scope_topic", q
+
+
 def test_assistant_meta_out_of_scope():
     result = assess_query_guard("quem é você?")
     assert result.refusal_reason == "out_of_scope_topic"
