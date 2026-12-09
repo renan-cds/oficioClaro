@@ -6,12 +6,17 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse
 
 from backend.api.pdf_urls import local_pdf_path, official_source_url
+from backend.api.safe_paths import sanitize_document_id
+
 router = APIRouter(prefix="/api", tags=["documents"])
 
 
 @router.get("/pdf/{document_id}")
 def get_pdf(document_id: str, download: bool = False):
-    path = local_pdf_path(document_id)
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        raise HTTPException(status_code=400, detail="document_id inválido.")
+    path = local_pdf_path(doc_id)
     if path:
         filename = path.name
         if filename.startswith("dom_"):
@@ -27,7 +32,7 @@ def get_pdf(document_id: str, download: bool = False):
             },
         )
 
-    official = official_source_url(document_id)
+    official = official_source_url(doc_id)
     if official:
         if download:
             return RedirectResponse(official, status_code=302)
@@ -44,11 +49,14 @@ def get_pdf(document_id: str, download: bool = False):
 
 @router.get("/pdf/{document_id}/status")
 def pdf_status(document_id: str) -> dict:
-    path = local_pdf_path(document_id)
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        raise HTTPException(status_code=400, detail="document_id inválido.")
+    path = local_pdf_path(doc_id)
     return {
-        "document_id": document_id,
+        "document_id": doc_id,
         "mirrored": path is not None,
         "bytes": path.stat().st_size if path else None,
-        "official_url": official_source_url(document_id),
-        "viewer_url": f"/api/pdf/{document_id}" if path else official_source_url(document_id),
+        "official_url": official_source_url(doc_id),
+        "viewer_url": f"/api/pdf/{doc_id}" if path else official_source_url(doc_id),
     }

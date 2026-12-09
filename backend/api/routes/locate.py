@@ -4,17 +4,24 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
+from backend.api.rate_limit import enforce_rate_limit
 from backend.generation.result_cards import act_to_result_card
 from backend.retrieval.locate import build_locate_response
+from backend.retrieval.query_guard import assess_query_guard
 
 router = APIRouter(prefix="/api", tags=["locate"])
 
 
 class LocateRequest(BaseModel):
-    q: str = Field(..., min_length=1, description="Número de protocolo, ato ou termo exato")
+    q: str = Field(
+        ...,
+        min_length=1,
+        max_length=200,
+        description="Número de protocolo, ato ou termo exato",
+    )
     limit: int = Field(30, ge=1, le=80)
     municipality: str | None = "Bauru"
 
@@ -38,15 +45,18 @@ class LocateResponse(BaseModel):
 
 @router.get("/locate", response_model=LocateResponse)
 def locate_get(
-    q: str = Query(..., min_length=1),
+    request: Request,
+    q: str = Query(..., min_length=1, max_length=200),
     limit: int = Query(30, ge=1, le=80),
     municipality: str | None = Query("Bauru"),
 ) -> LocateResponse:
+    enforce_rate_limit(request, "locate")
     return _locate(q, limit=limit, municipality=municipality)
 
 
 @router.post("/locate", response_model=LocateResponse)
-def locate_post(body: LocateRequest) -> LocateResponse:
+def locate_post(request: Request, body: LocateRequest) -> LocateResponse:
+    enforce_rate_limit(request, "locate")
     return _locate(body.q, limit=body.limit, municipality=body.municipality)
 
 
@@ -56,6 +66,19 @@ def _locate(
     limit: int,
     municipality: str | None,
 ) -> LocateResponse:
+    guard = assess_query_guard(q)
+    if guard.blocked:
+        return LocateResponse(
+            status="not_found",
+            answer=guard.answer,
+            acts=[],
+            confidence="none",
+            refusal_reason=guard.refusal_reason,
+            clarification_prompt=guard.clarification_prompt,
+            mode="locator",
+            result_cards=[],
+            hit_count=0,
+        )
     payload = build_locate_response(q, limit=limit, municipality=municipality)
     acts = payload.get("acts", [])
     cards = [act_to_result_card(act) for act in acts[:limit]]

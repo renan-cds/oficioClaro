@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -34,6 +35,18 @@ async def lifespan(_app: FastAPI):
     yield
 
 
+def _docs_enabled() -> bool:
+    raw = os.getenv("OFICIO_API_DOCS", "").strip().lower()
+    if raw in ("1", "true", "yes"):
+        return True
+    if raw in ("0", "false", "no"):
+        return False
+    # Em Fly / produção, desliga OpenAPI público.
+    return not bool((os.getenv("FLY_APP_NAME") or "").strip())
+
+
+_show_docs = _docs_enabled()
+
 app = FastAPI(
     title="Ofício Claro",
     description=(
@@ -42,6 +55,9 @@ app = FastAPI(
     ),
     version="0.1.0",
     lifespan=lifespan,
+    docs_url="/docs" if _show_docs else None,
+    redoc_url="/redoc" if _show_docs else None,
+    openapi_url="/openapi.json" if _show_docs else None,
 )
 
 app.add_middleware(

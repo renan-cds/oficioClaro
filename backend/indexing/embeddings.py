@@ -56,8 +56,26 @@ def _load_vector_archive() -> tuple[list[str], Any]:
 
     if not VECTOR_PATH.exists():
         build_vector_index()
-    archive = np.load(VECTOR_PATH, allow_pickle=True)
-    _VECTOR_ARCHIVE = (archive["ids"].tolist(), archive["vectors"])
+    # allow_pickle=False evita RCE se o arquivo no volume for trocado.
+    # ids são salvos como unicode fixo (não object/pickle).
+    try:
+        archive = np.load(VECTOR_PATH, allow_pickle=False)
+        ids = archive["ids"].tolist()
+        vectors = archive["vectors"]
+    except (ValueError, OSError, KeyError):
+        # Arquivo legado com dtype=object — reconstrói se possível.
+        archive = np.load(VECTOR_PATH, allow_pickle=True)
+        ids = [str(x) for x in archive["ids"].tolist()]
+        vectors = archive["vectors"]
+        try:
+            np.savez_compressed(
+                VECTOR_PATH,
+                ids=np.array(ids, dtype="U128"),
+                vectors=vectors,
+            )
+        except OSError:
+            pass
+    _VECTOR_ARCHIVE = (ids, vectors)
     return _VECTOR_ARCHIVE
 
 
@@ -105,7 +123,7 @@ def build_vector_index(*, force: bool = False) -> dict[str, Any]:
     import numpy as np
 
     vectors = model.encode(texts, show_progress_bar=False, normalize_embeddings=True)
-    np.savez_compressed(VECTOR_PATH, ids=np.array(ids, dtype=object), vectors=vectors)
+    np.savez_compressed(VECTOR_PATH, ids=np.array(ids, dtype="U128"), vectors=vectors)
     meta = {"model": MODEL_NAME, "chunks": len(ids), "path": str(VECTOR_PATH)}
     META_PATH.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     return {"status": "ok", **meta}
