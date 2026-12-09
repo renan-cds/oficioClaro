@@ -36,8 +36,15 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     )
 
     snippet = (act.get("excerpt") or act.get("title") or "").strip()
-    if len(snippet) > 360:
-        snippet = snippet[:359].rstrip() + "…"
+    # Trecho já vem centrado na query; só corta o excesso sem empurrar o nome
+    # para fora das 2 linhas visíveis do card (~180–220 chars).
+    card_limit = 220
+    if len(snippet) > card_limit:
+        # Mantém o início (onde está a âncora) — não o meio genérico.
+        core = snippet
+        if core.startswith("…"):
+            core = core[1:]
+        snippet = ("…" if snippet.startswith("…") else "") + core[: card_limit - 1].rstrip() + "…"
 
     doc_id = act.get("document_id")
     official_page = act.get("source_url")

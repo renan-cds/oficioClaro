@@ -237,31 +237,62 @@ def _normalize_index_map(text: str) -> tuple[str, list[int]]:
     return "".join(norm_chars), index_map
 
 
-def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
-    """Recorte centrado no token distintivo mais longo (ex. sobrenome)."""
-    compact = re.sub(r"\s+", " ", (text or "")).strip()
-    if len(compact) <= limit:
-        return compact
-    lower, index_map = _normalize_index_map(compact)
+def _excerpt_anchor_pos(lower: str, index_map: list[int], query: str) -> int:
+    """
+    Posição no texto original da melhor âncora da query.
+    Prefere o nome completo em ordem (higino diego) para não centrar em
+    homônimos adjacentes na lista (hiago / hiasmim).
+    """
     anchors = distinctive_tokens(query) or query_tokens(query)
-    # Preferir âncora longa para não centrar em 'ana' dentro de outros nomes.
-    ordered = sorted(anchors, key=len, reverse=True)
-    pos = -1
-    for token in ordered:
+    if not anchors:
+        return -1
+
+    def _map(idx: int) -> int:
+        if 0 <= idx < len(index_map):
+            return index_map[idx]
+        return idx
+
+    # 1) Frase com todos os distintivos em ordem e perto (nome completo).
+    if len(anchors) >= 2:
+        parts = [re.escape(t) for t in anchors]
+        # até ~40 chars entre tokens (lista densa de nomes ainda casa).
+        gap = r"(?:.{0,40}?)"
+        pattern = rf"(?<![a-z0-9]){parts[0]}(?![a-z0-9])"
+        for part in parts[1:]:
+            pattern += rf"{gap}(?<![a-z0-9]){part}(?![a-z0-9])"
+        match = re.search(pattern, lower)
+        if match:
+            return _map(match.start())
+
+    # 2) Token distintivo mais longo (sobrenome / prenome raro).
+    for token in sorted(anchors, key=len, reverse=True):
         match = re.search(
             rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", lower
         )
         if match:
-            # Converte offset no texto normalizado → posição no compact original.
-            pos = index_map[match.start()] if match.start() < len(index_map) else match.start()
-            break
+            return _map(match.start())
+    return -1
+
+
+def excerpt_from_text(text: str, query: str, *, limit: int = 420) -> str:
+    """
+    Recorte centrado na query — o nome buscado deve aparecer no começo do
+    trecho (cards usam line-clamp de 2 linhas; contexto longo à esquerda
+    escondia 'HIGINO DIEGO' atrás de HIAGO/HIASMIM).
+    """
+    compact = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(compact) <= limit:
+        return compact
+    lower, index_map = _normalize_index_map(compact)
+    pos = _excerpt_anchor_pos(lower, index_map, query)
     if pos < 0:
         return compact[: limit - 1].rstrip() + "…"
-    start = max(0, pos - limit // 4)
-    # Alinha ao início de palavra para o núcleo do excerpt existir no chunk.
+    # Pouco contexto à esquerda: o match fica visível no clamp do card.
+    left_pad = min(36, max(12, limit // 12))
+    start = max(0, pos - left_pad)
     if start > 0:
         sp = compact.rfind(" ", 0, start + 1)
-        if sp >= max(0, start - 40):
+        if sp >= max(0, start - 24):
             start = sp + 1
     end = min(len(compact), start + limit)
     if end < len(compact):
