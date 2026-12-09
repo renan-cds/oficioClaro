@@ -110,7 +110,7 @@
 
     const scope =
       meta.scope_note ||
-      "DOM Bauru — demonstração estática (índice exportado; sem LLM no navegador).";
+      "Bauru — demonstração estática (índice exportado; sem LLM no navegador).";
 
     if (!ranked.length) {
       return {

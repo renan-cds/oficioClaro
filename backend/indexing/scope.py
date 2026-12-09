@@ -87,22 +87,17 @@ def partial_corpus_hint(conn: sqlite3.Connection | None = None) -> str:
     cov = corpus_coverage(conn)
     total = int(cov["total"])
     if total == 0:
-        return (
-            "Nenhuma edição indexada neste ambiente. "
-            f"Consulte o arquivo oficial: {PMB_DOM_URL}"
-        )
+        return "Nenhuma edição indexada neste ambiente ainda."
     gaps = cov["gaps"]
     gap_text = ""
     if gaps:
         gap_text = (
             f" Lacunas de coleta: {', '.join(str(y) for y in gaps)} "
-            f"(entre outros intervalos sem PDF espelhado)."
+            f"(entre outros intervalos sem PDF no índice)."
         )
     return (
-        f"Índice parcial: {total} edições espelhadas "
-        f"({cov['min_date']} a {cov['max_date']}). "
-        f"O portal da PMB pode listar mais ocorrências do mesmo termo.{gap_text} "
-        f"Arquivo oficial: {PMB_DOM_URL}"
+        f"Índice parcial: {total} edições "
+        f"({cov['min_date']} a {cov['max_date']}).{gap_text}"
     )
 
 
@@ -110,7 +105,7 @@ def build_scope_note(conn: sqlite3.Connection | None = None) -> str:
     cov = corpus_coverage(conn)
     total = int(cov["total"])
     if total == 0:
-        return f"DOM Bauru — nenhuma edição indexada. Oficial: {PMB_DOM_URL}"
+        return "Bauru — nenhuma edição indexada neste ambiente."
 
     years: dict[str, int] = cov["years"]  # type: ignore[assignment]
     parts = [f"{year}:{count}" for year, count in sorted(years.items())]
@@ -120,9 +115,8 @@ def build_scope_note(conn: sqlite3.Connection | None = None) -> str:
         gap_note = f" Sem índice local em {', '.join(str(y) for y in gaps)}."
 
     return (
-        f"DOM Bauru — {total} edições indexadas ({cov['min_date']}–{cov['max_date']}, "
-        f"acervo parcial; por ano: {', '.join(parts)}).{gap_note} "
-        f"Não substitui a busca no portal oficial ({PMB_DOM_URL})."
+        f"Bauru — {total} edições indexadas ({cov['min_date']}–{cov['max_date']}, "
+        f"acervo parcial; por ano: {', '.join(parts)}).{gap_note}"
     )
 
 

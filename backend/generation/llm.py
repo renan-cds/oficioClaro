@@ -167,8 +167,8 @@ def generate_with_ollama(
         return {
             "status": "not_found",
             "answer": (
-                "Não encontrei evidência suficiente no corpus indexado do "
-                "Diário Oficial do Município de Bauru."
+                "Não encontrei evidência suficiente nas publicações "
+                "indexadas de Bauru."
             ),
             "acts": [],
             "confidence": "none",

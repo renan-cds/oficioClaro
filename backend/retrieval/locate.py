@@ -286,8 +286,8 @@ def build_locate_response(
             return {
                 "status": "not_found",
                 "answer": (
-                    f"Nenhum resultado para “{term.strip()}” no portal oficial "
-                    f"nem no espelho local. {partial_corpus_hint()}"
+                    f"Nenhum resultado para “{term.strip()}” nas fontes "
+                    f"disponíveis. {partial_corpus_hint()}"
                 ),
                 "acts": [],
                 "confidence": "none",
@@ -337,12 +337,12 @@ def build_locate_response(
     if not acts:
         pmb_err = ""
         if pmb_payload and pmb_payload.get("status") == "unavailable":
-            pmb_err = " Portal PMB indisponível nesta rede."
+            pmb_err = " Fonte adicional temporariamente indisponível."
         return {
             "status": "not_found",
             "answer": (
-                f"Nenhum resultado para “{term.strip()}” no espelho local "
-                f"nem no portal oficial.{pmb_err} {partial_corpus_hint()}"
+                f"Nenhum resultado para “{term.strip()}” nas fontes disponíveis."
+                f"{pmb_err} {partial_corpus_hint()}"
             ),
             "acts": [],
             "confidence": "none",

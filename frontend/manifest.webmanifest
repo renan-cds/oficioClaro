@@ -1,7 +1,7 @@
 {
   "name": "Ofício Claro",
   "short_name": "OficioClaro",
-  "description": "Busca no Diário Oficial de Bauru",
+  "description": "Encontre atos oficiais de Bauru",
   "lang": "pt-BR",
   "start_url": "/",
   "scope": "/",

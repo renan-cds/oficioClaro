@@ -134,15 +134,15 @@ def build_deterministic_response(
             "status": "not_found",
             "answer": (
                 "Documentos internos (ofícios, e-mails, pastas de setor) "
-                "não fazem parte do corpus. O Ofício Claro pesquisa apenas "
-                "publicações oficiais do Diário Oficial do Município de Bauru."
+                "não fazem parte do acervo. O Ofício Claro encontra apenas "
+                "publicações oficiais do município de Bauru."
             ),
             "acts": [],
             "confidence": "none",
             "refusal_reason": "out_of_scope_internal",
             "scope_note": scope,
             "clarification_prompt": (
-                "Se houver um ato publicado no DOM (decreto, portaria, nomeação), "
+                "Se houver um ato publicado (decreto, portaria, nomeação), "
                 "descreva o assunto ou informe tipo/número."
             ),
         }
@@ -151,8 +151,8 @@ def build_deterministic_response(
         return {
             "status": "needs_clarification",
             "answer": (
-                "O corpus atual cobre apenas o Diário Oficial do Município de Bauru. "
-                "Atos de outros municípios estão fora do escopo desta versão."
+                "Esta versão cobre apenas publicações oficiais do município de Bauru. "
+                "Atos de outros municípios estão fora do escopo."
             ),
             "acts": [],
             "confidence": "none",
@@ -183,9 +183,9 @@ def build_deterministic_response(
         return {
             "status": "not_found",
             "answer": (
-                "Não localizei o documento no corpus disponível do "
-                "Diário Oficial do Município de Bauru. Isso não prova que o ato "
-                "inexista no município — apenas que não foi encontrado neste índice."
+                "Não localizei o documento nas publicações indexadas de Bauru. "
+                "Isso não prova que o ato inexista no município — apenas que "
+                "não foi encontrado neste índice."
             ),
             "acts": [],
             "confidence": "none",
@@ -212,8 +212,8 @@ def build_deterministic_response(
             return {
                 "status": "not_found",
                 "answer": (
-                    f"Não localizei o ato {requested} no corpus indexado do "
-                    "Diário Oficial do Município de Bauru. Nenhum número foi inventado."
+                    f"Não localizei o ato {requested} nas publicações indexadas "
+                    "de Bauru. Nenhum número foi inventado."
                 ),
                 "acts": [],
                 "confidence": "none",
@@ -270,7 +270,7 @@ def build_deterministic_response(
             "answer": (
                 f"{'Foram' if plural else 'Foi'} encontrada{'s' if plural else ''} "
                 f"{len(protocol_acts)} ocorrência{'s' if plural else ''} do número {term} "
-                f"no espelho local do DOM (não é número de edição). "
+                f"no índice local (não é número de edição). "
                 f"{partial_corpus_hint()}"
             ),
             "acts": protocol_acts,
@@ -278,7 +278,7 @@ def build_deterministic_response(
             "refusal_reason": None,
             "scope_note": scope,
             "clarification_prompt": (
-                "Para o arquivo completo da PMB, use o portal oficial com o mesmo termo."
+                "Abra o PDF oficial no link para ver o arquivo completo."
                 if plural
                 else None
             ),
@@ -314,9 +314,9 @@ def build_deterministic_response(
     if lead_ed and lead_page is not None:
         lead_bit = f" O mais alinhado à pergunta está na {lead_ed} (página {lead_page})."
     if n == 1:
-        head = "Encontrei 1 publicação candidata no espelho/portal do DOM."
+        head = "Encontrei 1 publicação candidata."
     else:
-        head = f"Encontrei {n} publicações candidatas no espelho/portal do DOM."
+        head = f"Encontrei {n} publicações candidatas."
     return {
         "status": "ambiguous",
         "answer": (

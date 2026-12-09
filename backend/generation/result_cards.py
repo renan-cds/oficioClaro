@@ -57,11 +57,11 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         else "local"
     )
     if act.get("enriched") or act.get("enrichment_source") == "local_extracted":
-        badge = "Espelho"
+        badge = "Índice"
     elif provenance == "pmb":
-        badge = "Portal"
+        badge = "Oficial"
     else:
-        badge = "Espelho"
+        badge = "Índice"
     return {
         "title": title,
         "category": act_type,
