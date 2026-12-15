@@ -15,6 +15,7 @@ from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
 from backend.generation.result_cards import (
     act_to_result_card,
+    dedupe_republished_acts,
     sort_acts_newest_first,
 )
 from backend.indexing.scope import build_scope_note
@@ -188,11 +189,27 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
         year=body.year,
         on_stage=on_stage,
     )
-    acts = sort_acts_newest_first(validated.get("acts", [])[: body.limit])
+    raw_acts = sort_acts_newest_first(validated.get("acts", []))
+    acts = dedupe_republished_acts(raw_acts)[: body.limit]
     cards = [act_to_result_card(act) for act in acts]
+    answer_text = validated.get("answer", "")
+    if (
+        validated.get("status") == "ambiguous"
+        and acts
+        and "O mais alinhado à pergunta está na" in answer_text
+    ):
+        n_acts = len(acts)
+        head = (
+            "Encontrei 1 publicação oficial."
+            if n_acts == 1
+            else f"Encontrei {n_acts} publicações oficiais (da mais recente para a mais antiga)."
+        )
+        answer_text = (
+            f"{head} Clique em Resumo para entender o contexto ou perguntar à IA sobre o PDF."
+        )
     response = SearchResponse(
         status=validated.get("status", "error"),
-        answer=validated.get("answer", ""),
+        answer=answer_text,
         acts=acts,
         confidence=validated.get("confidence", "none"),
         refusal_reason=validated.get("refusal_reason"),
