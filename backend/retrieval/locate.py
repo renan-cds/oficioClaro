@@ -109,33 +109,47 @@ def locate_hits(
         if hits:
             return hits
 
-        # Fallback: páginas via chunks (índice sem identifiers, ex. antes do reindex).
-        like = f"%{term.strip()}%"
+        # Fallback: páginas via FTS5 (evita full scan LIKE em bancos com 1.000+ edições).
+        tokens = re.findall(r"[A-Za-zÀ-ÿ0-9]+", term.strip())
+        if not tokens:
+            return hits
+        fts_term = f'"{" ".join(tokens)}"'
         muni_chunks = ""
-        fallback_params: list[Any] = [like]
+        fallback_params: list[Any] = [fts_term, max(limit * 4, 80)]
         if municipality:
-            muni_chunks = " AND c.municipality = ?"
+            muni_chunks = "WHERE c.municipality = ?"
             fallback_params.append(municipality)
         fallback_params.append(limit)
-        rows = db.execute(
-            f"""
-            SELECT DISTINCT
-                c.document_id,
-                c.page_number,
-                d.edition,
-                d.edition_label,
-                c.publication_date,
-                c.source_url,
-                d.page_count,
-                c.text
-            FROM chunks c
-            JOIN documents d ON d.document_id = c.document_id
-            WHERE c.text LIKE ?{muni_chunks}
-            ORDER BY c.publication_date DESC, c.page_number
-            LIMIT ?
-            """,
-            fallback_params,
-        ).fetchall()
+        try:
+            rows = db.execute(
+                f"""
+                WITH top_hits AS (
+                    SELECT rowid
+                    FROM chunks_fts
+                    WHERE chunks_fts MATCH ?
+                    ORDER BY rank
+                    LIMIT ?
+                )
+                SELECT DISTINCT
+                    c.document_id,
+                    c.page_number,
+                    d.edition,
+                    d.edition_label,
+                    c.publication_date,
+                    c.source_url,
+                    d.page_count,
+                    c.text
+                FROM top_hits t
+                JOIN chunks c ON c.rowid = t.rowid
+                JOIN documents d ON d.document_id = c.document_id
+                {muni_chunks}
+                ORDER BY c.publication_date DESC, c.page_number
+                LIMIT ?
+                """,
+                fallback_params,
+            ).fetchall()
+        except sqlite3.OperationalError:
+            rows = []
         for row in rows:
             item = dict(row)
             item["kind"] = "text_match"

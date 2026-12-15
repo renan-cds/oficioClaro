@@ -30,6 +30,120 @@ def _norm_text(value: str) -> str:
     )
 
 
+def _pattern_to_fts(pattern: str) -> str:
+    """Converte padrão LIKE (%tok1%tok2%) em expressão FTS5 indexada (evita full scan)."""
+    raw_parts = [p.strip() for p in pattern.split("%") if p.strip()]
+    terms: list[str] = []
+    for part in raw_parts:
+        for tok in TOKEN_RE.findall(part):
+            norm = _norm_text(tok)
+            if len(norm) < 2:
+                continue
+            if norm.isdigit():
+                terms.append(f'"{norm}"')
+            elif len(norm) >= 4:
+                terms.append(f"{norm}*")
+            else:
+                terms.append(norm)
+    dedup = list(dict.fromkeys(terms))[:6]
+    return " AND ".join(dedup)
+
+
+def _run_fts_rows(
+    db: sqlite3.Connection,
+    fts_expr: str,
+    *,
+    fetch_limit: int,
+    municipality: str | None = "Bauru",
+    edition: int | None = None,
+    year: str | None = None,
+) -> list[sqlite3.Row]:
+    if not fts_expr:
+        return []
+    try:
+        if edition is None and year is None:
+            # FTS5 ranqueia e corta top-N ANTES de tocar a tabela chunks (~1+ GB em disco).
+            where_outer = "WHERE c.municipality = ?" if municipality else ""
+            params: list[Any] = [fts_expr, fetch_limit]
+            if municipality:
+                params.append(municipality)
+            sql = f"""
+                WITH top_hits AS (
+                    SELECT rowid, rank
+                    FROM chunks_fts
+                    WHERE chunks_fts MATCH ?
+                    ORDER BY rank
+                    LIMIT ?
+                )
+                SELECT
+                    c.chunk_id,
+                    c.document_id,
+                    c.municipality,
+                    c.edition,
+                    c.publication_date,
+                    c.page_number,
+                    c.text,
+                    c.source_url,
+                    c.extraction_method,
+                    c.act_type,
+                    c.act_number,
+                    c.department,
+                    c.metadata_confidence,
+                    c.edition_label,
+                    c.publication_type,
+                    d.page_count,
+                    t.rank AS rank
+                FROM top_hits t
+                JOIN chunks c ON c.rowid = t.rowid
+                JOIN documents d ON d.document_id = c.document_id
+                {where_outer}
+                ORDER BY t.rank
+            """
+            return db.execute(sql, params).fetchall()
+
+        clauses = ["chunks_fts MATCH ?"]
+        params = [fts_expr]
+        if municipality:
+            clauses.append("c.municipality = ?")
+            params.append(municipality)
+        if edition is not None:
+            clauses.append("c.edition = ?")
+            params.append(edition)
+        if year:
+            clauses.append("c.publication_date LIKE ?")
+            params.append(f"{year}%")
+        sql = f"""
+            SELECT
+                c.chunk_id,
+                c.document_id,
+                c.municipality,
+                c.edition,
+                c.publication_date,
+                c.page_number,
+                c.text,
+                c.source_url,
+                c.extraction_method,
+                c.act_type,
+                c.act_number,
+                c.department,
+                c.metadata_confidence,
+                c.edition_label,
+                c.publication_type,
+                d.page_count,
+                chunks_fts.rank AS rank
+            FROM chunks_fts
+            JOIN chunks c ON c.rowid = chunks_fts.rowid
+            JOIN documents d ON d.document_id = c.document_id
+            WHERE {" AND ".join(clauses)}
+            ORDER BY chunks_fts.rank
+            LIMIT ?
+        """
+        params.append(fetch_limit)
+        return db.execute(sql, params).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
 def _append_like_candidates(
     db: sqlite3.Connection,
     results: list[dict[str, Any]],
@@ -38,30 +152,24 @@ def _append_like_candidates(
     municipality: str | None,
     base_score: float,
     row_limit: int = 20,
+    edition: int | None = None,
+    year: str | None = None,
 ) -> None:
+    fts_expr = _pattern_to_fts(pattern)
+    if not fts_expr:
+        return
     seen = {item["chunk_id"] for item in results}
-    params: list[Any] = [pattern]
-    where = "lower(c.text) LIKE ?"
-    if municipality:
-        where += " AND c.municipality = ?"
-        params.append(municipality)
-    rows = db.execute(
-        f"""
-        SELECT
-            c.chunk_id, c.document_id, c.municipality, c.edition,
-            c.publication_date, c.page_number, c.text, c.source_url,
-            c.extraction_method, c.act_type, c.act_number, c.department,
-            c.metadata_confidence, c.edition_label, c.publication_type,
-            d.page_count
-        FROM chunks c
-        JOIN documents d ON d.document_id = c.document_id
-        WHERE {where}
-        LIMIT ?
-        """,
-        [*params, row_limit],
-    ).fetchall()
+    rows = _run_fts_rows(
+        db,
+        fts_expr,
+        fetch_limit=row_limit,
+        municipality=municipality,
+        edition=edition,
+        year=year,
+    )
     for row in rows:
         item = dict(row)
+        item.pop("rank", None)
         cid = item["chunk_id"]
         if cid in seen:
             continue
@@ -173,6 +281,57 @@ def _fts_query(question: str) -> str:
     return " OR ".join(parts)
 
 
+def _fts_strict_query(question: str) -> str:
+    """Consulta FTS5 estrita (AND entre tokens úteis) para interseção rápida."""
+    from backend.retrieval.match_policy import (
+        CHAT_NOISE,
+        GENERIC_LEGAL,
+        STOPWORDS,
+        legal_stem,
+        normalize,
+    )
+
+    clauses: list[str] = []
+    seen: set[str] = set()
+    for token in TOKEN_RE.findall(question):
+        cleaned = _sanitize_token(token)
+        if len(cleaned) <= 2:
+            continue
+        norm = normalize(cleaned)
+        if norm in STOPWORDS or norm in CHAT_NOISE or norm in seen:
+            continue
+        seen.add(norm)
+        base = f'"{cleaned}"' if " " in cleaned else cleaned
+        if norm in GENERIC_LEGAL or legal_stem(norm) != norm:
+            stem = legal_stem(norm)
+            if len(stem) >= 5:
+                clauses.append(f"({base} OR {stem}*)")
+                continue
+        clauses.append(base)
+    if len(clauses) < 2:
+        return ""
+    return " AND ".join(clauses[:6])
+
+
+def _append_rows(
+    results: list[dict[str, Any]],
+    rows: list[sqlite3.Row],
+    *,
+    fixed_score: float | None = None,
+) -> None:
+    seen = {item["chunk_id"] for item in results}
+    for row in rows:
+        item = dict(row)
+        rank_val = item.pop("rank", 0.0)
+        cid = item["chunk_id"]
+        if cid in seen:
+            continue
+        seen.add(cid)
+        item["score"] = fixed_score if fixed_score is not None else -float(rank_val)
+        item["pdf_url"] = f"{item['source_url']}#page={item['page_number']}"
+        results.append(item)
+
+
 def search_lexical(
     question: str,
     *,
@@ -186,58 +345,37 @@ def search_lexical(
     owns_conn = conn is None
     db = conn or connect(db_path())
     try:
-        query = _fts_query(question)
-        if not query:
+        broad_query = _fts_query(question)
+        if not broad_query:
             return []
 
-        clauses = ["chunks_fts MATCH ?"]
-        params: list[Any] = [query]
-
-        if municipality:
-            clauses.append("c.municipality = ?")
-            params.append(municipality)
-        if edition is not None:
-            clauses.append("c.edition = ?")
-            params.append(edition)
-        if year:
-            clauses.append("c.publication_date LIKE ?")
-            params.append(f"{year}%")
-
-        sql = f"""
-            SELECT
-                c.chunk_id,
-                c.document_id,
-                c.municipality,
-                c.edition,
-                c.publication_date,
-                c.page_number,
-                c.text,
-                c.source_url,
-                c.extraction_method,
-                c.act_type,
-                c.act_number,
-                c.department,
-                c.metadata_confidence,
-                c.edition_label,
-                c.publication_type,
-                d.page_count,
-                bm25(chunks_fts) AS rank
-            FROM chunks_fts
-            JOIN chunks c ON c.rowid = chunks_fts.rowid
-            JOIN documents d ON d.document_id = c.document_id
-            WHERE {" AND ".join(clauses)}
-            ORDER BY rank
-            LIMIT ?
-        """
         fetch_limit = max(limit * 8, 80)
-        params.append(fetch_limit)
-        rows = db.execute(sql, params).fetchall()
         results: list[dict[str, Any]] = []
-        for row in rows:
-            item = dict(row)
-            item["score"] = -float(item.pop("rank"))
-            item["pdf_url"] = f"{item['source_url']}#page={item['page_number']}"
-            results.append(item)
+
+        # 1) Interseção estrita (AND) primeiro: milissegundos mesmo em 1.500+ edições.
+        strict_query = _fts_strict_query(question)
+        if strict_query:
+            strict_rows = _run_fts_rows(
+                db,
+                strict_query,
+                fetch_limit=fetch_limit,
+                municipality=municipality,
+                edition=edition,
+                year=year,
+            )
+            _append_rows(results, strict_rows)
+
+        # 2) Fallback amplo (OR/NEAR) apenas se a busca estrita retornou poucos itens.
+        if len(results) < limit:
+            broad_rows = _run_fts_rows(
+                db,
+                broad_query,
+                fetch_limit=fetch_limit,
+                municipality=municipality,
+                edition=edition,
+                year=year,
+            )
+            _append_rows(results, broad_rows)
 
         qnorm = _norm_text(question)
         if "conselho" in qnorm and "saude" in qnorm:
@@ -247,6 +385,8 @@ def search_lexical(
                 pattern="%nomeia%conselho%municipal%de%saude%",
                 municipality=municipality,
                 base_score=45.0,
+                edition=edition,
+                year=year,
             )
         if "arbovirose" in qnorm or "sala de situação" in qnorm:
             _append_like_candidates(
@@ -255,6 +395,8 @@ def search_lexical(
                 pattern="%sala de situa%arboviro%",
                 municipality=municipality,
                 base_score=45.0,
+                edition=edition,
+                year=year,
             )
         if "negocia" in qnorm and "permanente" in qnorm:
             _append_like_candidates(
@@ -263,6 +405,8 @@ def search_lexical(
                 pattern="%negoci%permanente%",
                 municipality=municipality,
                 base_score=45.0,
+                edition=edition,
+                year=year,
             )
 
         stripped = question.strip()
@@ -274,81 +418,42 @@ def search_lexical(
                 municipality=municipality,
                 base_score=32.0,
                 row_limit=48,
+                year=year,
             )
 
         phrase_hints = _phrase_hints(question)
         for phrase in phrase_hints[:3]:
             if len(phrase) < 20:
                 continue
-            seen = {item["chunk_id"] for item in results}
-            filter_clauses = []
-            filter_params: list[Any] = []
-            if municipality:
-                filter_clauses.append("c.municipality = ?")
-                filter_params.append(municipality)
-            where_extra = f" AND {' AND '.join(filter_clauses)}" if filter_clauses else ""
-            like_sql = f"""
-                SELECT
-                    c.chunk_id, c.document_id, c.municipality, c.edition,
-                    c.publication_date, c.page_number, c.text, c.source_url,
-                    c.extraction_method, c.act_type, c.act_number, c.department,
-                    c.metadata_confidence, c.edition_label, c.publication_type,
-                    d.page_count
-                FROM chunks c
-                JOIN documents d ON d.document_id = c.document_id
-                WHERE lower(c.text) LIKE ?{where_extra}
-                LIMIT 16
-            """
-            for row in db.execute(like_sql, [f"%{phrase}%", *filter_params]).fetchall():
-                item = dict(row)
-                cid = item["chunk_id"]
-                if cid in seen:
-                    continue
-                seen.add(cid)
-                item["score"] = 25.0
-                item["pdf_url"] = f"{item['source_url']}#page={item['page_number']}"
-                results.append(item)
+            safe_phrase = " ".join(TOKEN_RE.findall(phrase))
+            if not safe_phrase:
+                continue
+            rows = _run_fts_rows(
+                db,
+                f'"{safe_phrase}"',
+                fetch_limit=16,
+                municipality=municipality,
+                edition=edition,
+                year=year,
+            )
+            _append_rows(results, rows, fixed_score=25.0)
 
         act_nums = ACT_NUMBER_IN_QUERY.findall(question)
         if act_nums:
-            seen = {item["chunk_id"] for item in results}
-            filter_clauses = []
-            filter_params: list[Any] = []
-            if municipality:
-                filter_clauses.append("c.municipality = ?")
-                filter_params.append(municipality)
-            if edition is not None:
-                filter_clauses.append("c.edition = ?")
-                filter_params.append(edition)
-            if year:
-                filter_clauses.append("c.publication_date LIKE ?")
-                filter_params.append(f"{year}%")
-            where_extra = f" AND {' AND '.join(filter_clauses)}" if filter_clauses else ""
-
             for number in dict.fromkeys(act_nums):
                 stem = number.split("/")[0]
-                like_sql = f"""
-                    SELECT
-                        c.chunk_id, c.document_id, c.municipality, c.edition,
-                        c.publication_date, c.page_number, c.text, c.source_url,
-                        c.extraction_method, c.act_type, c.act_number, c.department,
-                        c.metadata_confidence, c.edition_label, c.publication_type,
-                        d.page_count
-                    FROM chunks c
-                    JOIN documents d ON d.document_id = c.document_id
-                    WHERE (c.text LIKE ? OR c.act_number LIKE ?){where_extra}
-                    LIMIT 12
-                """
-                like_params = [f"%{stem}%", f"%{stem}%", *filter_params]
-                for row in db.execute(like_sql, like_params).fetchall():
-                    item = dict(row)
-                    cid = item["chunk_id"]
-                    if cid in seen:
-                        continue
-                    seen.add(cid)
-                    item["score"] = 20.0
-                    item["pdf_url"] = f"{item['source_url']}#page={item['page_number']}"
-                    results.append(item)
+                safe_stem = " ".join(TOKEN_RE.findall(stem))
+                if not safe_stem:
+                    continue
+                rows = _run_fts_rows(
+                    db,
+                    f'"{safe_stem}"',
+                    fetch_limit=12,
+                    municipality=municipality,
+                    edition=edition,
+                    year=year,
+                )
+                _append_rows(results, rows, fixed_score=20.0)
 
         results = _rerank_results(question, results)
         return results[:limit]
