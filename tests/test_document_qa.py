@@ -157,3 +157,14 @@ def test_groq_requests_include_custom_user_agent(monkeypatch):
         ua = hdrs.get("user-agent", "")
         assert ua.startswith("OficioClaro/"), f"Expected custom User-Agent, got: {ua!r}"
 
+
+def test_clean_groq_api_key_sanitizes_common_paste_issues(monkeypatch):
+    from backend.generation.groq_http import clean_groq_api_key
+
+    monkeypatch.setenv("GROQ_API_KEY", ' "Bearer gsk_test123" ')
+    assert clean_groq_api_key() == "gsk_test123"
+
+    monkeypatch.setenv("GROQ_API_KEY", "GROQ_API_KEY='gsk_abc456'")
+    assert clean_groq_api_key() == "gsk_abc456"
+
+
