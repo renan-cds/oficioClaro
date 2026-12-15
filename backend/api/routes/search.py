@@ -109,7 +109,7 @@ def person_timeline(
     return {**payload, "acts": acts, "result_cards": cards}
 
 
-@router.get("/health")
+@router.api_route("/health", methods=["GET", "HEAD"])
 def health() -> dict[str, Any]:
     ollama = ollama_status()
     return {
