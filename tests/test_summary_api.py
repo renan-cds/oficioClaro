@@ -34,6 +34,20 @@ def test_deterministic_why_mentions_act_and_neighbors():
     assert "página 1" in text.lower() or "página 3" in text.lower()
 
 
+def test_deterministic_why_does_not_repeat_long_query_phrase():
+    query = "me diga algo sobre uso de cartão e crachá pra bater ponto"
+    pages = {
+        3: "DECRETO anterior.",
+        4: "DECRETO Nº 13.766 estabelece normas de uso do Cartão de Identificação Funcional.",
+        5: "Edital de convocação.",
+    }
+    text = build_deterministic_why_summary(query, hit_page=4, pages=pages)
+    assert query not in text
+    assert not text.startswith("“")
+    assert "página 4" in text.lower()
+    assert "13.766" in text
+
+
 def test_roster_code_name_pairing_inscricao():
     page = (
         "2º ANDAR\nSALA 213\nINSCRIÇÃO\nNOME\n"
