@@ -293,16 +293,12 @@ def validate_groq_query(original: str, query: str) -> str | None:
 
 
 def _groq_rewrite(question: str) -> str | None:
-    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
-    if not api_key:
+    from backend.generation.groq_http import clean_groq_api_key, groq_chat_completion
+
+    if not clean_groq_api_key():
         return None
-    model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant").strip()
-    body = {
-        "model": model,
-        "temperature": 0,
-        "max_tokens": 80,
-        "response_format": {"type": "json_object"},
-        "messages": [
+    content, _ = groq_chat_completion(
+        messages=[
             {"role": "system", "content": _GROQ_SYSTEM_PROMPT},
             {
                 "role": "user",
@@ -312,36 +308,17 @@ def _groq_rewrite(question: str) -> str | None:
                 ),
             },
         ],
-    }
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "OficioClaro/1.0",
-        },
-        method="POST",
+        temperature=0,
+        max_tokens=80,
+        timeout=8.0,
+        response_format={"type": "json_object"},
     )
+    if not content:
+        return None
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        content = (
-            (((payload.get("choices") or [{}])[0]).get("message") or {}).get("content")
-            or ""
-        )
         data = json.loads(content)
         return validate_groq_query(question, str(data.get("query") or ""))
-    except (
-        urllib.error.URLError,
-        urllib.error.HTTPError,
-        TimeoutError,
-        json.JSONDecodeError,
-        TypeError,
-        ValueError,
-        KeyError,
-    ):
+    except (json.JSONDecodeError, TypeError, ValueError, KeyError):
         return None
 
 

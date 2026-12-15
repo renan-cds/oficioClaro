@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import json
+from contextvars import ContextVar
 import os
 import re
 import sqlite3
-import urllib.error
-import urllib.request
 from typing import Any
 
 from backend.api.safe_paths import sanitize_document_id
+from backend.generation.groq_http import clean_groq_api_key, groq_chat_completion
 from backend.indexing.database import connect, db_path
 from backend.retrieval.match_policy import (
     CHAT_NOISE,
@@ -27,12 +26,13 @@ _MAX_CONTEXT_CHARS = 9600
 _MAX_PAGE_SLICE = 2400
 _MAX_ANSWER_CHARS = 1100
 _MAX_HISTORY_TURNS = 4
+_LAST_GROQ_ERR: ContextVar[str | None] = ContextVar("_LAST_GROQ_ERR", default=None)
 
 
 def _groq_qa_enabled() -> bool:
     if os.getenv("OFICIO_GROQ_QA", "1").strip().lower() in ("0", "false", "no"):
         return False
-    return bool((os.getenv("GROQ_API_KEY") or "").strip())
+    return bool(clean_groq_api_key())
 
 
 def _document_meta(document_id: str) -> dict[str, Any]:
@@ -251,10 +251,10 @@ def _ask_groq(
     meta: dict[str, Any],
     history: list[dict[str, str]] | None = None,
 ) -> str | None:
-    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
-    if not api_key:
+    _LAST_GROQ_ERR.set(None)
+    if not clean_groq_api_key():
+        _LAST_GROQ_ERR.set("no_key")
         return None
-    model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant").strip()
 
     doc_label_parts = []
     if meta.get("edition_label"):
@@ -307,45 +307,21 @@ def _ask_groq(
 
     messages.append({"role": "user", "content": question.strip()[:300]})
 
-    body = {
-        "model": model,
-        "temperature": 0.15,
-        "max_tokens": 360,
-        "messages": messages,
-    }
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "OficioClaro/1.0",
-        },
-        method="POST",
+    text, err = groq_chat_completion(
+        messages=messages,
+        temperature=0.15,
+        max_tokens=360,
+        timeout=15.0,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        text = (
-            (((payload.get("choices") or [{}])[0]).get("message") or {}).get("content")
-            or ""
-        ).strip()
-        if not text or len(text) < 12:
-            return None
-        if len(text) > _MAX_ANSWER_CHARS:
-            text = text[: _MAX_ANSWER_CHARS - 1].rstrip() + "…"
-        return text
-    except (
-        urllib.error.URLError,
-        urllib.error.HTTPError,
-        TimeoutError,
-        json.JSONDecodeError,
-        TypeError,
-        ValueError,
-        KeyError,
-    ):
+    if err or not text:
+        _LAST_GROQ_ERR.set(err or "empty_response")
         return None
+    if len(text) < 12:
+        _LAST_GROQ_ERR.set("too_short")
+        return None
+    if len(text) > _MAX_ANSWER_CHARS:
+        text = text[: _MAX_ANSWER_CHARS - 1].rstrip() + "…"
+    return text
 
 
 def answer_document_question(
@@ -398,7 +374,9 @@ def answer_document_question(
 
     answer = None
     mode = "deterministic"
+    fallback_reason: str | None = None
     if _groq_qa_enabled():
+        _LAST_GROQ_ERR.set(None)
         answer = _ask_groq(
             q,
             hit_page=hit_page,
@@ -408,12 +386,16 @@ def answer_document_question(
         )
         if answer:
             mode = "groq"
+        else:
+            fallback_reason = _LAST_GROQ_ERR.get() or "groq_unavailable"
+    else:
+        fallback_reason = "disabled_or_no_key"
 
     if not answer:
         answer = _deterministic_fallback(q, hit_page=hit_page, pages=pages)
 
     citations = _build_citations(pages_used, answer, meta.get("source_url"))
-    return {
+    payload: dict[str, Any] = {
         "document_id": doc_id,
         "page": hit_page,
         "question": q,
@@ -423,3 +405,6 @@ def answer_document_question(
         "mode": mode,
         "source": source,
     }
+    if fallback_reason:
+        payload["fallback_reason"] = fallback_reason
+    return payload

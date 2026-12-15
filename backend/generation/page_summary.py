@@ -440,9 +440,11 @@ def build_deterministic_why_summary(
 
 
 def _groq_summary_enabled() -> bool:
+    from backend.generation.groq_http import clean_groq_api_key
+
     if os.getenv("OFICIO_GROQ_SUMMARY", "1").strip().lower() in ("0", "false", "no"):
         return False
-    return bool((os.getenv("GROQ_API_KEY") or "").strip())
+    return bool(clean_groq_api_key())
 
 
 def _summarize_with_groq(
@@ -451,10 +453,10 @@ def _summarize_with_groq(
     hit_page: int,
     pages: dict[int, str],
 ) -> str | None:
-    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
-    if not api_key:
+    from backend.generation.groq_http import clean_groq_api_key, groq_chat_completion
+
+    if not clean_groq_api_key():
         return None
-    model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant").strip()
     blocks = []
     for page in sorted(pages):
         marker = " (página da ocorrência)" if page == hit_page else ""
@@ -478,54 +480,26 @@ def _summarize_with_groq(
         f"Página da ocorrência: {hit_page}\n\n"
         + "\n\n".join(blocks)
     )
-    body = {
-        "model": model,
-        "temperature": 0.2,
-        "max_tokens": 260,
-        "messages": [
+    text, _ = groq_chat_completion(
+        messages=[
             {"role": "system", "content": system},
             {"role": "user", "content": user},
         ],
-    }
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=json.dumps(body).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "OficioClaro/1.0",
-        },
-        method="POST",
+        temperature=0.2,
+        max_tokens=260,
+        timeout=12.0,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        text = (
-            (((payload.get("choices") or [{}])[0]).get("message") or {}).get("content")
-            or ""
-        ).strip()
-        if not text or len(text) < 20:
-            return None
-        if len(text) > _MAX_SUMMARY_CHARS:
-            text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
-        if len(extract_roster_rows(text)) >= 4:
-            return None
-        joined = normalize(" ".join(pages.values()))
-        for year in re.findall(r"\b(?:19|20)\d{2}\b", text):
-            if year not in joined:
-                return None
-        return text
-    except (
-        urllib.error.URLError,
-        urllib.error.HTTPError,
-        TimeoutError,
-        json.JSONDecodeError,
-        TypeError,
-        ValueError,
-        KeyError,
-    ):
+    if not text or len(text) < 20:
         return None
+    if len(text) > _MAX_SUMMARY_CHARS:
+        text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
+    if len(extract_roster_rows(text)) >= 4:
+        return None
+    joined = normalize(" ".join(pages.values()))
+    for year in re.findall(r"\b(?:19|20)\d{2}\b", text):
+        if year not in joined:
+            return None
+    return text
 
 
 def summarize_hit_context(
