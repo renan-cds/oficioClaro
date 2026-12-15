@@ -222,4 +222,15 @@ def test_groq_model_fallback_and_autodiscovery(monkeypatch):
     groq_http._CACHED_WORKING_MODEL = None
 
 
+def test_health_supports_get_and_head():
+    client = TestClient(app)
+    r_get = client.get("/api/health")
+    assert r_get.status_code == 200
+    assert r_get.json()["status"] == "ok"
+
+    r_head = client.head("/api/health")
+    assert r_head.status_code == 200
+
+
+
 
