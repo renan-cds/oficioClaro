@@ -369,7 +369,7 @@ def build_deterministic_why_summary(
     if roster_i is not None:
         name, code = roster[roster_i]
         head = (
-            f"“{q}” aparece na página {hit_page} como {name}, "
+            f"Na página {hit_page}, consta {name}, "
             f"com {role_label} {code}"
         )
         if purpose:
@@ -392,13 +392,13 @@ def build_deterministic_why_summary(
         if sala:
             parts.append(f"Na lista, a indicação de sala é {sala}.")
     elif act:
-        parts.append(f"“{q}” aparece na página {hit_page} no contexto de {act}.")
+        parts.append(f"Ocorrência na página {hit_page} no contexto de {act}.")
     elif kind_pt:
         parts.append(
-            f"“{q}” aparece na página {hit_page} em um trecho de {kind_pt}."
+            f"Ocorrência na página {hit_page} em um trecho de {kind_pt}."
         )
     else:
-        parts.append(f"“{q}” aparece na página {hit_page} deste documento.")
+        parts.append(f"Ocorrência na página {hit_page} deste documento.")
 
     if roster_i is None:
         window = _window_around_query(page_n, q, limit=180)
@@ -469,6 +469,7 @@ def _summarize_with_groq(
         "INSCRIÇÃO de concurso ou MATRÍCULA funcional e PARA QUE serve aquela lista "
         "(ex.: convocação para Prova Objetiva do cargo X, Edital Y). "
         "Cite só o nome e o código da pessoa buscada — NÃO copie a lista inteira. "
+        "Não repita a pergunta ou frase buscada pelo usuário no início; vá direto ao ponto. "
         "Não invente números, datas, nomes, cargos ou atos. "
         "Responda só o resumo, sem markdown e sem colar trechos longos."
     )
