@@ -26,6 +26,10 @@ services:
         value: "0"
       - key: OFICIO_COOKIE_SECURE
         value: "1"
+      # Render roda fora do Brasil (oregon); www2.bauru.sp.gov.br bloqueia IPs externos
+      # e causaria timeout de 30s nas buscas se OFICIO_PMB_SEARCH ficasse ativo.
+      - key: OFICIO_PMB_SEARCH
+        value: "0"
       # Opcional: URL pública para baixar oficio_claro.db (ou .db.gz) no startup
       # (ex.: asset de um GitHub Release, já que o plano Free não tem disco persistente).
       - key: OFICIO_DB_URL
