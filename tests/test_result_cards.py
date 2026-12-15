@@ -1,4 +1,8 @@
-from backend.generation.result_cards import act_to_result_card
+from backend.generation.result_cards import (
+    act_to_result_card,
+    format_date_br,
+    sort_acts_newest_first,
+)
 
 
 def test_act_to_result_card_shapes_mobile_fields() -> None:
@@ -18,5 +22,36 @@ def test_act_to_result_card_shapes_mobile_fields() -> None:
     assert card["title"] == "Decreto Municipal nº 17.052/2023"
     assert card["source_badge"] == "Índice"
     assert card["category"] == "Decreto Municipal"
+    assert card["publication_date_display"] == "14/09/2023"
     assert card["page_label"] == "p. 2–4"
     assert card["snippet"]
+
+
+def test_format_date_br() -> None:
+    assert format_date_br("2026-12-15") == "15/12/2026"
+    assert format_date_br("2026-01-05") == "05/01/2026"
+    assert format_date_br("15/12/2026") == "15/12/2026"
+    assert format_date_br(None) is None
+
+
+def test_sort_acts_newest_first() -> None:
+    acts = [
+        {"document_id": "dom_20200130_3219", "publication_date": "2020-01-30", "edition": 3219, "page_number": 46},
+        {"document_id": "dom_20261024_4194", "publication_date": "2026-10-24", "edition": 4194, "page_number": 10},
+        {"document_id": "dom_no_date", "publication_date": None, "edition": None, "page_number": 1},
+        {"document_id": "dom_20260115_especial_01", "publication_date": "2026-01-15", "edition": None, "page_number": 47},
+        {"document_id": "dom_20260115_especial_01", "publication_date": "2026-01-15", "edition": None, "page_number": 40},
+        {"document_id": "dom_20251213_4071", "publication_date": "2025-12-13", "edition": 4071, "page_number": 41},
+    ]
+    ordered = sort_acts_newest_first(acts)
+    dates = [a["publication_date"] for a in ordered]
+    assert dates == [
+        "2026-10-24",
+        "2026-01-15",
+        "2026-01-15",
+        "2025-12-13",
+        "2020-01-30",
+        None,
+    ]
+    # Mesma data: página menor vem antes.
+    assert [ordered[1]["page_number"], ordered[2]["page_number"]] == [40, 47]
