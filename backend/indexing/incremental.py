@@ -73,6 +73,7 @@ def index_extracted_document(
     document_id: str,
     *,
     conn: sqlite3.Connection | None = None,
+    include_name_mentions: bool = True,
 ) -> dict[str, Any]:
     path = EXTRACTED_DIR / f"{document_id}.json"
     if not path.is_file():
@@ -96,8 +97,12 @@ def index_extracted_document(
         idents = list(identifiers_for_document(document))
         db.execute("DELETE FROM identifiers WHERE document_id = ?", (document_id,))
         insert_identifiers(db, idents)
-        mentions = replace_name_mentions_for_document(
-            db, document_id, list(document.get("pages") or [])
+        mentions = (
+            replace_name_mentions_for_document(
+                db, document_id, list(document.get("pages") or [])
+            )
+            if include_name_mentions
+            else 0
         )
         if owns:
             db.commit()

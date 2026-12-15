@@ -70,6 +70,33 @@ def replace_name_mentions_for_document(
     return len(rows)
 
 
+def _lookup_docs_via_fts(
+    conn: sqlite3.Connection,
+    tokens: list[str],
+    *,
+    limit: int = 80,
+) -> list[str]:
+    clean = [re.sub(r"[^a-z0-9]", "", t) for t in tokens if t]
+    clean = [t for t in clean if len(t) >= 4]
+    if not clean:
+        return []
+    fts_query = " AND ".join(clean[:4])
+    try:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT document_id
+            FROM chunks_fts
+            WHERE chunks_fts MATCH ?
+            ORDER BY document_id DESC
+            LIMIT ?
+            """,
+            (fts_query, limit),
+        ).fetchall()
+    except sqlite3.Error:
+        return []
+    return [str(r[0] if not hasattr(r, "keys") else r["document_id"]) for r in rows]
+
+
 def lookup_docs_for_tokens(
     conn: sqlite3.Connection,
     tokens: list[str],
@@ -78,6 +105,7 @@ def lookup_docs_for_tokens(
 ) -> list[str]:
     """
     Documentos que contêm os tokens (preferência: todos; senão o menos comum).
+    Usa chunks_fts como fallback quando name_mentions estiver vazia (banco compacto).
     """
     ensure_name_mentions_schema(conn)
     clean = [normalize(t) for t in tokens if t and len(t) >= 4]
@@ -97,7 +125,9 @@ def lookup_docs_for_tokens(
         (primary, limit),
     ).fetchall()
     docs = [str(r[0] if not hasattr(r, "keys") else r["document_id"]) for r in rows]
-    if len(clean) < 2 or not docs:
+    if not docs:
+        return _lookup_docs_via_fts(conn, ranked, limit=limit)
+    if len(clean) < 2:
         return docs
     # Filtra docs que também tenham os demais distintivos (quando existirem no índice).
     others = [t for t in clean if t != primary][:3]

@@ -39,3 +39,51 @@ def test_query_cache_roundtrip(monkeypatch):
     key = search_cache_key("renan", limit=8, fast=True, municipality="Bauru", edition=None, year=None)
     cache_set(key, {"status": "found", "ok": True})
     assert cache_get(key)["ok"] is True
+
+
+def test_lookup_docs_falls_back_to_chunks_fts_when_name_mentions_empty(tmp_path):
+    from backend.indexing.database import connect, init_schema, insert_chunks, upsert_document
+
+    db = connect(tmp_path / "compact.db")
+    init_schema(db)
+    upsert_document(
+        db,
+        {
+            "document_id": "dom_20240501_3900",
+            "municipality": "Bauru",
+            "publication_date": "2024-05-01",
+            "publication_type": "DO",
+            "edition": 3900,
+            "edition_label": None,
+            "source_url": "https://example/do.pdf",
+            "sha256": "abc",
+            "page_count": 1,
+        },
+    )
+    insert_chunks(
+        db,
+        [
+            {
+                "chunk_id": "c1",
+                "document_id": "dom_20240501_3900",
+                "municipality": "Bauru",
+                "publication_type": "DO",
+                "edition": 3900,
+                "edition_label": None,
+                "publication_date": "2024-05-01",
+                "page_number": 1,
+                "text": "Fica nomeado RENAN COSTA DOS SANTOS para o cargo efetivo.",
+                "source_url": "https://example/do.pdf",
+                "extraction_method": "pymupdf",
+                "act_type": "Portaria",
+                "act_number": "10/2024",
+                "department": None,
+                "metadata_confidence": "high",
+            }
+        ],
+    )
+    db.commit()
+    assert db.execute("SELECT COUNT(*) FROM name_mentions").fetchone()[0] == 0
+    docs = lookup_docs_for_tokens(db, ["renan", "costa", "santos"], limit=10)
+    assert "dom_20240501_3900" in docs
+    db.close()

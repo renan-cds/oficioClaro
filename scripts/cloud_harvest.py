@@ -69,13 +69,20 @@ def _discover_months(
     return list(by_id.values()), failures, months_counts
 
 
-def _finalize_sqlite_for_archive(target_db: Path) -> None:
+def _finalize_sqlite_for_archive(target_db: Path, *, compact: bool = True) -> None:
     conn = connect(target_db)
     try:
+        if compact:
+            # name_mentions duplica o índice invertido que chunks_fts já oferece (~45% do tamanho do .db).
+            conn.execute("DELETE FROM name_mentions")
+            conn.execute("DROP INDEX IF EXISTS idx_name_mentions_token")
+            conn.commit()
         conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         conn.execute("PRAGMA optimize")
         conn.execute("PRAGMA journal_mode = DELETE")
         conn.commit()
+        if compact:
+            conn.execute("VACUUM")
     finally:
         conn.close()
 
@@ -89,6 +96,7 @@ def run_cloud_harvest(
     http_first: bool = False,
     oldest_first: bool = False,
     keep_files: bool = False,
+    compact: bool = True,
 ) -> dict[str, Any]:
     target_db = db_path()
     conn = connect(target_db)
@@ -144,7 +152,11 @@ def run_cloud_harvest(
                         json.dumps(doc, ensure_ascii=False) + "\n",
                         encoding="utf-8",
                     )
-                    index_extracted_document(doc_id, conn=conn)
+                    index_extracted_document(
+                        doc_id,
+                        conn=conn,
+                        include_name_mentions=not compact,
+                    )
                     conn.commit()
                     indexed.append(doc_id)
                     if idx % 10 == 0 or idx == len(queue):
@@ -174,11 +186,12 @@ def run_cloud_harvest(
     finally:
         conn.close()
 
-    _finalize_sqlite_for_archive(target_db)
+    _finalize_sqlite_for_archive(target_db, compact=compact)
 
     return {
         "at": datetime.now(timezone.utc).isoformat(),
         "range": f"{from_year}-{to_year}",
+        "compact": compact,
         "total_docs_before": total_before,
         "discovered": len(discovered),
         "missing_total": len(missing),
@@ -206,6 +219,7 @@ def main() -> None:
     parser.add_argument("--http-first", action="store_true")
     parser.add_argument("--oldest-first", action="store_true")
     parser.add_argument("--keep-files", action="store_true")
+    parser.add_argument("--no-compact", action="store_true")
     args = parser.parse_args()
 
     summary = run_cloud_harvest(
@@ -216,6 +230,7 @@ def main() -> None:
         http_first=args.http_first,
         oldest_first=args.oldest_first,
         keep_files=args.keep_files,
+        compact=not args.no_compact,
     )
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
