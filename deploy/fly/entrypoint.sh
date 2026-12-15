@@ -16,13 +16,13 @@ data_dir = os.environ.get("OFICIO_DATA_DIR", "/data")
 dest = os.path.join(data_dir, "index", "oficio_claro.db")
 tmp = dest + ".tmp"
 req = urllib.request.Request(url, headers={"User-Agent": "OficioClaro/1.0"})
-with urllib.request.urlopen(req, timeout=120) as resp:
+with urllib.request.urlopen(req, timeout=300) as resp:
     if url.endswith(".gz") or resp.headers.get("Content-Encoding") == "gzip":
         with gzip.GzipFile(fileobj=resp) as gz, open(tmp, "wb") as out:
-            shutil.copyfileobj(gz, out)
+            shutil.copyfileobj(gz, out, length=1024 * 1024)
     else:
         with open(tmp, "wb") as out:
-            shutil.copyfileobj(resp, out)
+            shutil.copyfileobj(resp, out, length=1024 * 1024)
 os.replace(tmp, dest)
 PY
 fi
