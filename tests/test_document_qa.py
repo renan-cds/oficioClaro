@@ -106,3 +106,54 @@ def test_page_summary_accepts_groq_response_mentioning_pagina_with_accent(monkey
     )
     assert out["mode"] == "groq"
     assert "12.836/2018" in out["summary"]
+
+
+def test_groq_requests_include_custom_user_agent(monkeypatch):
+    import json
+    import urllib.request
+
+    from backend.retrieval import query_rewrite
+
+    seen_headers: list[dict[str, str]] = []
+
+    class _FakeResp:
+        def __init__(self, content: str):
+            self._payload = json.dumps({"choices": [{"message": {"content": content}}]}).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self._payload
+
+    def _fake_urlopen(req, timeout=10):
+        seen_headers.append({k.lower(): v for k, v in req.header_items()})
+        body = json.loads(req.data.decode("utf-8"))
+        if body.get("response_format"):
+            return _FakeResp(json.dumps({"query": "conselho saude"}))
+        return _FakeResp("O Decreto nº 17.052/2023 trata do Conselho Municipal de Saúde na página 2.")
+
+    monkeypatch.setenv("GROQ_API_KEY", "fake-key")
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+
+    assert document_qa._ask_groq(
+        "O que foi decidido?",
+        hit_page=2,
+        pages={2: "DECRETO Nº 17.052/2023 Conselho Municipal de Saúde"},
+        meta={"edition": "3745", "publication_date": "2023-09-14"},
+    )
+    assert page_summary._summarize_with_groq(
+        "Conselho Municipal de Saúde",
+        hit_page=2,
+        pages={2: "DECRETO Nº 17.052/2023 Conselho Municipal de Saúde"},
+    )
+    query_rewrite._groq_rewrite("quero saber sobre conselho de saude")
+
+    assert len(seen_headers) == 3
+    for hdrs in seen_headers:
+        ua = hdrs.get("user-agent", "")
+        assert ua.startswith("OficioClaro/"), f"Expected custom User-Agent, got: {ua!r}"
+

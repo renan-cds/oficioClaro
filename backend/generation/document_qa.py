@@ -81,49 +81,55 @@ def _search_pages_within_document(
     if not terms:
         return {}
 
-    queries: list[str] = []
-    if len(terms) >= 2:
-        queries.append(" AND ".join(terms[:5]))
-    queries.append(" OR ".join(terms[:8]))
-
     try:
         conn = connect(db_path())
     except (OSError, sqlite3.Error):
         return {}
 
-    found: dict[int, list[str]] = {}
+    pages_by_num: dict[int, list[str]] = {}
     try:
-        for fts_expr in queries:
-            try:
-                rows = conn.execute(
-                    """
-                    SELECT c.page_number, c.text
-                    FROM chunks_fts
-                    JOIN chunks c ON c.rowid = chunks_fts.rowid
-                    WHERE chunks_fts MATCH ? AND c.document_id = ?
-                    ORDER BY chunks_fts.rank
-                    LIMIT ?
-                    """,
-                    (fts_expr, doc_id, limit * 2),
-                ).fetchall()
-            except sqlite3.OperationalError:
-                rows = []
-            for row in rows:
-                pnum = int(row["page_number"])
-                txt = (row["text"] or "").strip()
-                if not txt:
-                    continue
-                bucket = found.setdefault(pnum, [])
-                if txt not in bucket:
-                    bucket.append(txt)
-            if len(found) >= limit:
-                break
+        rows = conn.execute(
+            """
+            SELECT page_number, text
+            FROM chunks
+            WHERE document_id = ?
+            ORDER BY page_number, rowid
+            """,
+            (doc_id,),
+        ).fetchall()
+        for row in rows:
+            pnum = int(row["page_number"])
+            txt = (row["text"] or "").strip()
+            if not txt:
+                continue
+            bucket = pages_by_num.setdefault(pnum, [])
+            if txt not in bucket:
+                bucket.append(txt)
+    except sqlite3.Error:
+        return {}
     finally:
         conn.close()
 
+    if not pages_by_num:
+        return {}
+
+    phrase = " ".join(terms[:4])
+    scored: list[tuple[float, int, str]] = []
+    for pnum, parts in pages_by_num.items():
+        full_text = "\n".join(parts)
+        norm_text = normalize(full_text)
+        hits = sum(1 for t in terms if t in norm_text)
+        if hits == 0:
+            continue
+        score = float(hits)
+        if len(terms) >= 2 and phrase in norm_text:
+            score += 2.5
+        scored.append((score, -pnum, full_text))
+
+    scored.sort(reverse=True)
     out: dict[int, str] = {}
-    for pnum in list(found.keys())[:limit]:
-        out[pnum] = "\n".join(found[pnum])
+    for _, neg_pnum, full_text in scored[:limit]:
+        out[-neg_pnum] = full_text
     return out
 
 
@@ -314,6 +320,7 @@ def _ask_groq(
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "OficioClaro/1.0",
         },
         method="POST",
     )

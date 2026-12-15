@@ -320,6 +320,7 @@ def _groq_rewrite(question: str) -> str | None:
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "OficioClaro/1.0",
         },
         method="POST",
     )

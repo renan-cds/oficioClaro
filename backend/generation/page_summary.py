@@ -494,6 +494,7 @@ def _summarize_with_groq(
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
             "Accept": "application/json",
+            "User-Agent": "OficioClaro/1.0",
         },
         method="POST",
     )
