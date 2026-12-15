@@ -44,24 +44,29 @@ def _discover_months(
     to_year: int,
     http_first: bool = False,
     delay: float = 0.2,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[str, int]]:
     now = datetime.now(timezone.utc)
     by_id: dict[str, dict[str, Any]] = {}
     failures: list[dict[str, Any]] = []
+    months_counts: dict[str, int] = {}
 
     for year in range(from_year, to_year + 1):
         max_month = now.month if year == now.year else 12
         for month in range(1, max_month + 1):
             html, meta = fetch_listing(year, month, http_first=http_first)
+            ym = f"{year}-{month:02d}"
             if html is None:
                 failures.append({"year": year, "month": month, "error": meta})
+                months_counts[ym] = -1
                 continue
-            for item in parse_listing_html(html, listing_year=year, listing_month=month):
+            parsed = parse_listing_html(html, listing_year=year, listing_month=month)
+            months_counts[ym] = len(parsed)
+            for item in parsed:
                 cat = item.to_catalog_item()
                 by_id[cat["document_id"]] = cat
             time.sleep(delay)
 
-    return list(by_id.values()), failures
+    return list(by_id.values()), failures, months_counts
 
 
 def _finalize_sqlite_for_archive(target_db: Path) -> None:
@@ -97,7 +102,7 @@ def run_cloud_harvest(
         conn.close()
 
     total_before = len(known)
-    discovered, listing_failures = _discover_months(
+    discovered, listing_failures, months_counts = _discover_months(
         from_year=from_year,
         to_year=to_year,
         http_first=http_first,
@@ -181,6 +186,7 @@ def run_cloud_harvest(
         "newly_indexed": len(indexed),
         "failed_count": len(errors),
         "listing_failures_count": len(listing_failures),
+        "months_discovered": months_counts,
         "total_docs_after": total_after,
         "sample_indexed": indexed[:10],
         "sample_errors": errors[:10],

@@ -1,6 +1,6 @@
 """Parser das listagens mensais do Diário Oficial."""
 
-from backend.ingestion.dom_listing import parse_listing_html
+from backend.ingestion.dom_listing import listing_url, parse_listing_html
 
 SAMPLE_HTML = """
 <ul>
@@ -19,3 +19,22 @@ def test_parse_listing_hrefs_and_lines() -> None:
     assert "dom_20261105_4197" in ids
     ordinary = next(i for i in items if i.document_id == "dom_20261105_4197")
     assert ordinary.edition == 4197
+
+
+def test_listing_url_zero_pads_single_digit_months() -> None:
+    assert (
+        listing_url(2025, 1)
+        == "https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx?a=2025&m=01"
+    )
+    assert (
+        listing_url(2025, 9, use_https=False)
+        == "http://www2.bauru.sp.gov.br/juridico/diariooficial.aspx?a=2025&m=09"
+    )
+    assert (
+        listing_url(2025, 10)
+        == "https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx?a=2025&m=10"
+    )
+    assert (
+        listing_url(2025, 1, zero_pad=False)
+        == "https://www2.bauru.sp.gov.br/juridico/diariooficial.aspx?a=2025&m=1"
+    )
