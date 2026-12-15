@@ -41,8 +41,11 @@ def _docs_enabled() -> bool:
         return True
     if raw in ("0", "false", "no"):
         return False
-    # Em Fly / produção, desliga OpenAPI público.
-    return not bool((os.getenv("FLY_APP_NAME") or "").strip())
+    # Em Fly / Render (produção), desliga OpenAPI público.
+    return not bool(
+        (os.getenv("FLY_APP_NAME") or "").strip()
+        or (os.getenv("RENDER") or "").strip()
+    )
 
 
 _show_docs = _docs_enabled()

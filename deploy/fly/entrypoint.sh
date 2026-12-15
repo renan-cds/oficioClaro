@@ -3,6 +3,30 @@ set -euo pipefail
 DATA="${OFICIO_DATA_DIR:-/data}"
 mkdir -p "$DATA/raw" "$DATA/index" "$DATA/extracted" "$DATA/processed"
 
+if [ ! -f "$DATA/index/oficio_claro.db" ] && [ -n "${OFICIO_DB_URL:-}" ]; then
+  echo "Baixando índice a partir de OFICIO_DB_URL…"
+  /usr/local/bin/python - <<'PY' || echo "Aviso: falha ao baixar OFICIO_DB_URL; usando índice embutido."
+import gzip
+import os
+import shutil
+import urllib.request
+
+url = os.environ["OFICIO_DB_URL"].strip()
+data_dir = os.environ.get("OFICIO_DATA_DIR", "/data")
+dest = os.path.join(data_dir, "index", "oficio_claro.db")
+tmp = dest + ".tmp"
+req = urllib.request.Request(url, headers={"User-Agent": "OficioClaro/1.0"})
+with urllib.request.urlopen(req, timeout=120) as resp:
+    if url.endswith(".gz") or resp.headers.get("Content-Encoding") == "gzip":
+        with gzip.GzipFile(fileobj=resp) as gz, open(tmp, "wb") as out:
+            shutil.copyfileobj(gz, out)
+    else:
+        with open(tmp, "wb") as out:
+            shutil.copyfileobj(resp, out)
+os.replace(tmp, dest)
+PY
+fi
+
 if [ ! -f "$DATA/index/oficio_claro.db" ]; then
   echo "Inicializando volume vazio a partir do índice embutido…"
   cp -a /app/data/. "$DATA/" || true
