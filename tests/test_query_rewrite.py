@@ -124,3 +124,21 @@ def test_rewrite_query_uses_groq_when_chatty(monkeypatch):
     assert r.method == "groq"
     assert "higino" in r.query.lower()
     assert "diga" not in r.query.lower().split()
+
+
+def test_rewrite_strips_prefeitura_bauru_boilerplate_and_fixes_aposentaria():
+    q = "regras para aposentaria de servidor prefeitura municipal de bauru"
+    r = rewrite_deterministic(q)
+    assert r.query.lower() == "regras aposentadoria"
+
+    # Pós-Groq também limpa boilerplate caso o modelo devolva "prefeitura municipal bauru"
+    v = validate_groq_query(q, "regras aposentadoria prefeitura municipal bauru")
+    assert v is not None
+    assert v.lower() == "regras aposentadoria"
+
+    # Preserva Conselho Municipal de Saúde intacto
+    cms = rewrite_deterministic("Conselho Municipal de Saúde")
+    assert "conselho" in cms.query.lower()
+    assert "municipal" in cms.query.lower()
+    assert "saúde" in cms.query.lower() or "saude" in cms.query.lower()
+

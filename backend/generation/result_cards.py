@@ -58,9 +58,36 @@ def sort_acts_newest_first(acts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(acts, key=_key, reverse=True)
 
 
+def _valid_act_number(number: str) -> bool:
+    """Rejeita números mal extraídos como './2024' ou '-/2025' sem dígitos antes da barra."""
+    cleaned = (number or "").strip()
+    if not cleaned:
+        return False
+    head = cleaned.split("/", 1)[0]
+    return bool(re.search(r"\d", head))
+
+
+def dedupe_republished_acts(acts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Remove republicações idênticas em dias seguidos, mantendo a edição mais recente."""
+    seen_fingerprints: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for act in acts:
+        raw_snip = str(act.get("excerpt") or act.get("title") or "").strip()
+        norm_snip = re.sub(r"\W+", " ", raw_snip.lower()).strip()
+        # Só deduplica quando há trecho suficientemente específico (>= 55 chars).
+        if len(norm_snip) >= 55:
+            fp = norm_snip[:110]
+            if fp in seen_fingerprints:
+                continue
+            seen_fingerprints.add(fp)
+        out.append(act)
+    return out
+
+
 def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
     act_type = (act.get("act_type") or "Publicação").strip()
-    number = (act.get("act_number") or "").strip()
+    raw_number = (act.get("act_number") or "").strip()
+    number = raw_number if _valid_act_number(raw_number) else ""
     if act_type == "pmb_hit" and (act.get("title") or "").strip():
         title = str(act.get("title")).strip()
         act_type = "Publicação"
