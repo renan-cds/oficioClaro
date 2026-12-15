@@ -37,4 +37,17 @@ if [ ! -f "$DATA/index/oficio_claro.db" ]; then
   fi
 fi
 
+if [ -f "$DATA/index/oficio_claro.db" ]; then
+  /usr/local/bin/python - <<'PY' || true
+import os, sqlite3
+db = os.path.join(os.environ.get("OFICIO_DATA_DIR", "/data"), "index", "oficio_claro.db")
+conn = sqlite3.connect(db, timeout=60.0)
+try:
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_chunks_doc_page ON chunks(document_id, page_number)")
+    conn.commit()
+finally:
+    conn.close()
+PY
+fi
+
 exec /usr/local/bin/uvicorn backend.api.main:app --host 0.0.0.0 --port "${PORT:-8080}"
