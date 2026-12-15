@@ -1,0 +1,123 @@
+name: cloud-harvest
+
+on:
+  schedule:
+    # Diariamente às 09:30 UTC (06:30 Brasília)
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+    inputs:
+      from_year:
+        description: Ano inicial (vazio = ano atual)
+        default: ""
+      to_year:
+        description: Ano final (vazio = ano atual)
+        default: ""
+      max_docs:
+        description: Máximo de edições novas por execução
+        default: "60"
+      oldest_first:
+        description: Processar mais antigas primeiro (true/false)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloud-harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: github.repository == 'renan-cds/oficioClaro'
+    env:
+      OFICIO_DATA_DIR: /tmp/oficio_data
+      OFICIO_PMB_PROXY_URL: ${{ secrets.PMB_PROXY_URL }}
+      OFICIO_PMB_PROXY_TOKEN: ${{ secrets.PMB_PROXY_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Verificar proxy Vercel (gru1)
+        run: |
+          if [ -z "${OFICIO_PMB_PROXY_URL}" ] || [ -z "${OFICIO_PMB_PROXY_TOKEN}" ]; then
+            echo "::error::Configure os secrets PMB_PROXY_URL e PMB_PROXY_TOKEN em Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+          BASE="${OFICIO_PMB_PROXY_URL%/}"
+          case "$BASE" in
+            */api/pmb-proxy) URL="$BASE" ;;
+            *) URL="$BASE/api/pmb-proxy" ;;
+          esac
+          RESP=$(curl -fsS -H "X-Proxy-Token: ${OFICIO_PMB_PROXY_TOKEN}" "${URL}?ping=1")
+          echo "Proxy OK: $RESP"
+
+      - name: Baixar banco atual do Release db-latest (se existir)
+        run: |
+          mkdir -p "$OFICIO_DATA_DIR/index"
+          if gh release download db-latest -p "oficio_claro.db.gz" -D /tmp --clobber 2>/dev/null; then
+            gunzip -c /tmp/oficio_claro.db.gz > "$OFICIO_DATA_DIR/index/oficio_claro.db"
+            ls -lh "$OFICIO_DATA_DIR/index/oficio_claro.db"
+          else
+            echo "Release db-latest ainda não existe — criando banco inicial."
+          fi
+
+      - name: Coletar e indexar edições faltantes
+        run: |
+          CURRENT_YEAR="$(date -u +%Y)"
+          FROM_YEAR="${{ inputs.from_year }}"
+          TO_YEAR="${{ inputs.to_year }}"
+          MAX_DOCS="${{ inputs.max_docs }}"
+          FROM_YEAR="${FROM_YEAR:-$CURRENT_YEAR}"
+          TO_YEAR="${TO_YEAR:-$CURRENT_YEAR}"
+          MAX_DOCS="${MAX_DOCS:-40}"
+
+          EXTRA_FLAGS=""
+          if [ "${{ inputs.oldest_first }}" = "true" ]; then
+            EXTRA_FLAGS="--oldest-first"
+          fi
+
+          python scripts/cloud_harvest.py \
+            --from-year "$FROM_YEAR" \
+            --to-year "$TO_YEAR" \
+            --max-docs "$MAX_DOCS" \
+            $EXTRA_FLAGS
+
+      - name: Publicar oficio_claro.db.gz no GitHub Release db-latest
+        run: |
+          DB="$OFICIO_DATA_DIR/index/oficio_claro.db"
+          test -f "$DB"
+          gzip -9 -c "$DB" > /tmp/oficio_claro.db.gz
+          ls -lh "$DB" /tmp/oficio_claro.db.gz
+
+          DOC_COUNT=$(python -c "import sqlite3; c=sqlite3.connect('$DB'); print(c.execute('SELECT COUNT(*) FROM documents').fetchone()[0])")
+          NOTES="Atualizado automaticamente em $(date -u '+%Y-%m-%d %H:%M UTC') — ${DOC_COUNT} edições indexadas."
+
+          if gh release view db-latest >/dev/null 2>&1; then
+            gh release upload db-latest /tmp/oficio_claro.db.gz --clobber
+            gh release edit db-latest --notes "$NOTES"
+          else
+            gh release create db-latest /tmp/oficio_claro.db.gz \
+              --title "Índice DOM Bauru (db-latest)" \
+              --notes "$NOTES"
+          fi
+
+      - name: Recarregar Render (Deploy Hook opcional)
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "${RENDER_DEPLOY_HOOK_URL}" ]; then
+            curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}"
+            echo "Render Deploy Hook disparado."
+          else
+            echo "RENDER_DEPLOY_HOOK_URL não configurado (opcional)."
+          fi

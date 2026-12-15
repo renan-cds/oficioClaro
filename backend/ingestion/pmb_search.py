@@ -191,7 +191,12 @@ def search_pmb_portal(
     Replica POST do formulário oficial. Deve rodar de rede que alcança a PMB (ex.: Fly gru).
     """
     owns = client is None
-    http = client or httpx.Client(timeout=timeout, follow_redirects=True)
+    if client is None:
+        from backend.ingestion.pmb_proxy import build_pmb_client
+
+        http = build_pmb_client(timeout=timeout, follow_redirects=True)
+    else:
+        http = client
     try:
         first = http.get(DOM_URL)
         first.raise_for_status()
