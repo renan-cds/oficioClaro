@@ -1,0 +1,35 @@
+# Render Blueprint — hospedagem 100% gratuita (sem cartão de crédito)
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: oficio-claro-bauru
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    region: oregon
+    autoDeploy: true
+    healthCheckPath: /api/health
+    envVars:
+      - key: OFICIO_DATA_DIR
+        value: /data
+      - key: OFICIO_CLARO_AUTO_LLM
+        value: "0"
+      - key: OFICIO_CLARO_LLM_MODE
+        value: "off"
+      - key: OFICIO_CLARO_STAGE2
+        value: "auto"
+      - key: OFICIO_LOCAL_MIRROR_SCAN
+        value: "1"
+      - key: OFICIO_GROQ_REWRITE
+        value: "1"
+      - key: OFICIO_API_DOCS
+        value: "0"
+      - key: OFICIO_COOKIE_SECURE
+        value: "1"
+      # Opcional: URL pública para baixar oficio_claro.db (ou .db.gz) no startup
+      # (ex.: asset de um GitHub Release, já que o plano Free não tem disco persistente).
+      - key: OFICIO_DB_URL
+        sync: false
+      # Opcional: chave Groq para reescrita/resumo assistido por IA.
+      - key: GROQ_API_KEY
+        sync: false

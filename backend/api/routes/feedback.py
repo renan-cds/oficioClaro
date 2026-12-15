@@ -168,8 +168,11 @@ def _cookie_secure() -> bool:
         return True
     if os.getenv("OFICIO_COOKIE_SECURE", "").strip().lower() in ("0", "false", "no"):
         return False
-    # Fly / HTTPS em produção.
-    return bool((os.getenv("FLY_APP_NAME") or "").strip())
+    # Fly / Render (HTTPS em produção).
+    return bool(
+        (os.getenv("FLY_APP_NAME") or "").strip()
+        or (os.getenv("RENDER") or "").strip()
+    )
 
 
 def _set_cookie(response: Response, client_id: str) -> None:
