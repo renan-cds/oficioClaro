@@ -56,6 +56,7 @@ class DocumentQAResponse(BaseModel):
     citations: list[DocumentQACitation] = Field(default_factory=list)
     mode: str = "deterministic"
     source: str = "none"
+    fallback_reason: str | None = None
 
 
 @router.get("/summary", response_model=SummaryResponse)
