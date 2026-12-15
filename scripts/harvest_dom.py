@@ -29,13 +29,14 @@ from backend.ingestion.catalog import export_merged_sources, load_inventory, mer
 from backend.ingestion.dom_listing import listing_url, parse_listing_html
 from backend.ingestion.downloader import download_pdf
 from backend.ingestion.metadata import SourceDocument
+from backend.ingestion.pmb_proxy import build_pmb_client
 from backend.paths import RAW_DIR
 
 DEFAULT_TIMEOUT = httpx.Timeout(90.0, connect=45.0)
 
 
 def _client(http_first: bool) -> httpx.Client:
-    return httpx.Client(timeout=DEFAULT_TIMEOUT, follow_redirects=True, http2=False)
+    return build_pmb_client(timeout=DEFAULT_TIMEOUT, follow_redirects=True, http2=False)
 
 
 def fetch_listing(
@@ -95,7 +96,7 @@ def download_catalog(
     docs = inventory.get("documents", [])
     results: list[dict] = []
     count = 0
-    with httpx.Client(timeout=DEFAULT_TIMEOUT, follow_redirects=True) as client:
+    with build_pmb_client(timeout=DEFAULT_TIMEOUT, follow_redirects=True) as client:
         for item in docs:
             if count >= max_items:
                 break

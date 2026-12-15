@@ -116,7 +116,12 @@ def download_pdf(
         }
 
     owns_client = client is None
-    http = client or httpx.Client(timeout=DEFAULT_TIMEOUT, follow_redirects=True)
+    if client is None:
+        from backend.ingestion.pmb_proxy import build_pmb_client
+
+        http = build_pmb_client(timeout=DEFAULT_TIMEOUT, follow_redirects=True)
+    else:
+        http = client
     try:
         response = _request_pdf(http, source.source_url)
         if response.status_code != 200:
