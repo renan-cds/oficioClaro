@@ -573,7 +573,7 @@ def summarize_hit_context(
         if polished:
             anchors = distinctive_tokens(query) or normalize(query).split()
             norm_sum = normalize(polished)
-            # Exige que o polish diga o papel do número ou o propósito (prova/cargo).
+            # Nota: normalize() remove acentos ("página" -> "pagina").
             purpose_ok = any(
                 token in norm_sum
                 for token in (
@@ -583,13 +583,26 @@ def summarize_hit_context(
                     "concurso",
                     "cargo",
                     "convoca",
+                    "decreto",
+                    "portaria",
+                    "edital",
+                    "lei",
+                    "institui",
+                    "estabelece",
+                    "altera",
+                    "nomeia",
+                    "exonera",
+                    "autoriza",
+                    "dispoe",
                 )
             )
-            if any(token_in_text(a, norm_sum) or a in norm_sum for a in anchors if a):
-                if purpose_ok or "página" in norm_sum:
-                    summary = polished
-                    mode = "groq"
-            elif f"página {hit_page}" in polished.lower() and purpose_ok:
+            mentions_page = "pagina" in norm_sum or f"p. {hit_page}" in norm_sum
+            mentions_anchor = any(
+                token_in_text(a, norm_sum) or a in norm_sum for a in anchors if a
+            )
+            if (mentions_anchor and (purpose_ok or mentions_page)) or (
+                mentions_page and purpose_ok
+            ):
                 summary = polished
                 mode = "groq"
 

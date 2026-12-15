@@ -1,0 +1,418 @@
+"""Perguntas e respostas com IA restritas exclusivamente ao PDF/edição de um card."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import sqlite3
+import urllib.error
+import urllib.request
+from typing import Any
+
+from backend.api.safe_paths import sanitize_document_id
+from backend.indexing.database import connect, db_path
+from backend.retrieval.match_policy import (
+    CHAT_NOISE,
+    STOPWORDS,
+    distinctive_tokens,
+    normalize,
+)
+from backend.retrieval.page_context import load_adjacent_pages
+from backend.retrieval.query_guard import assess_query_guard
+
+_TOKEN_RE = re.compile(r"[A-Za-zÀ-ÿ0-9]+")
+_PAGE_CITE_RE = re.compile(r"\bp(?:ágina|agina|\.)\s*(\d{1,4})\b", re.IGNORECASE)
+_MAX_CONTEXT_CHARS = 9600
+_MAX_PAGE_SLICE = 2400
+_MAX_ANSWER_CHARS = 1100
+_MAX_HISTORY_TURNS = 4
+
+
+def _groq_qa_enabled() -> bool:
+    if os.getenv("OFICIO_GROQ_QA", "1").strip().lower() in ("0", "false", "no"):
+        return False
+    return bool((os.getenv("GROQ_API_KEY") or "").strip())
+
+
+def _document_meta(document_id: str) -> dict[str, Any]:
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        return {}
+    try:
+        conn = connect(db_path())
+    except (OSError, sqlite3.Error):
+        return {}
+    try:
+        row = conn.execute(
+            """
+            SELECT document_id, publication_date, edition, edition_label,
+                   source_url, page_count
+            FROM documents
+            WHERE document_id = ?
+            """,
+            (doc_id,),
+        ).fetchone()
+        return dict(row) if row else {}
+    except sqlite3.Error:
+        return {}
+    finally:
+        conn.close()
+
+
+def _search_pages_within_document(
+    document_id: str,
+    question: str,
+    *,
+    limit: int = 5,
+) -> dict[int, str]:
+    """Busca páginas mais relevantes para a pergunta DENTRO deste único document_id."""
+    doc_id = sanitize_document_id(document_id)
+    if not doc_id:
+        return {}
+
+    terms: list[str] = []
+    for raw in _TOKEN_RE.findall(question or ""):
+        norm = normalize(raw)
+        if len(norm) <= 2 or norm in STOPWORDS or norm in CHAT_NOISE:
+            continue
+        if norm not in terms:
+            terms.append(norm)
+    if not terms:
+        return {}
+
+    queries: list[str] = []
+    if len(terms) >= 2:
+        queries.append(" AND ".join(terms[:5]))
+    queries.append(" OR ".join(terms[:8]))
+
+    try:
+        conn = connect(db_path())
+    except (OSError, sqlite3.Error):
+        return {}
+
+    found: dict[int, list[str]] = {}
+    try:
+        for fts_expr in queries:
+            try:
+                rows = conn.execute(
+                    """
+                    SELECT c.page_number, c.text
+                    FROM chunks_fts
+                    JOIN chunks c ON c.rowid = chunks_fts.rowid
+                    WHERE chunks_fts MATCH ? AND c.document_id = ?
+                    ORDER BY chunks_fts.rank
+                    LIMIT ?
+                    """,
+                    (fts_expr, doc_id, limit * 2),
+                ).fetchall()
+            except sqlite3.OperationalError:
+                rows = []
+            for row in rows:
+                pnum = int(row["page_number"])
+                txt = (row["text"] or "").strip()
+                if not txt:
+                    continue
+                bucket = found.setdefault(pnum, [])
+                if txt not in bucket:
+                    bucket.append(txt)
+            if len(found) >= limit:
+                break
+    finally:
+        conn.close()
+
+    out: dict[int, str] = {}
+    for pnum in list(found.keys())[:limit]:
+        out[pnum] = "\n".join(found[pnum])
+    return out
+
+
+def _select_context_pages(
+    document_id: str,
+    hit_page: int,
+    question: str,
+) -> tuple[dict[int, str], str]:
+    """Combina páginas vizinhas ao card + páginas da mesma edição que respondem à pergunta."""
+    packed = load_adjacent_pages(document_id, hit_page, radius=2)
+    adj_pages = {
+        int(k): v
+        for k, v in (packed.get("pages") or {}).items()
+        if str(k).isdigit() and (v or "").strip()
+    }
+    matched_pages = _search_pages_within_document(document_id, question, limit=5)
+
+    # Prioridade: página da ocorrência, páginas encontradas pela pergunta, vizinhas imediatas.
+    priority_order: list[int] = []
+    for p in [hit_page, *matched_pages.keys(), hit_page + 1, hit_page - 1, hit_page + 2, hit_page - 2]:
+        if p >= 1 and p not in priority_order:
+            if p in matched_pages or p in adj_pages:
+                priority_order.append(p)
+
+    merged: dict[int, str] = {}
+    budget = _MAX_CONTEXT_CHARS
+    for p in priority_order[:6]:
+        text = adj_pages.get(p) or matched_pages.get(p) or ""
+        if not text.strip():
+            continue
+        cleaned = re.sub(r"\s+", " ", text).strip()
+        if len(cleaned) > _MAX_PAGE_SLICE:
+            cleaned = cleaned[: _MAX_PAGE_SLICE - 1].rstrip() + "…"
+        if len(cleaned) > budget and merged:
+            break
+        merged[p] = cleaned
+        budget -= len(cleaned)
+        if budget <= 400:
+            break
+
+    source = packed.get("source") or ("chunks" if merged else "none")
+    return merged, source
+
+
+def _build_citations(
+    pages_used: list[int],
+    answer: str,
+    source_url: str | None,
+) -> list[dict[str, Any]]:
+    cited_in_text = [int(m) for m in _PAGE_CITE_RE.findall(answer or "") if m.isdigit()]
+    ordered: list[int] = []
+    for p in cited_in_text:
+        if p in pages_used and p not in ordered:
+            ordered.append(p)
+    if not ordered:
+        ordered = list(pages_used[:3])
+    base = (source_url or "").split("#")[0]
+    return [
+        {
+            "page": p,
+            "pdf_url": f"{base}#page={p}" if base else None,
+        }
+        for p in ordered
+    ]
+
+
+def _deterministic_fallback(
+    question: str,
+    *,
+    hit_page: int,
+    pages: dict[int, str],
+) -> str:
+    anchors = distinctive_tokens(question) or [
+        w for w in normalize(question).split() if len(w) > 2
+    ]
+    best_page = hit_page if hit_page in pages else next(iter(pages))
+    best_score = -1
+    for p, txt in pages.items():
+        nt = normalize(txt)
+        score = sum(1 for a in anchors if a and a in nt)
+        if p == hit_page:
+            score += 0.5
+        if score > best_score:
+            best_score = score
+            best_page = p
+
+    blob = pages.get(best_page, "")
+    norm_blob = normalize(blob)
+    pos = -1
+    for a in anchors:
+        idx = norm_blob.find(a)
+        if idx >= 0:
+            pos = idx
+            break
+    if pos >= 0:
+        ratio = len(blob) / max(1, len(norm_blob))
+        center = int(pos * ratio)
+        start = max(0, center - 160)
+        end = min(len(blob), start + 340)
+        snippet = blob[start:end].strip()
+        if start > 0:
+            snippet = "…" + snippet
+        if end < len(blob):
+            snippet = snippet + "…"
+    else:
+        snippet = blob[:320].rstrip() + ("…" if len(blob) > 320 else "")
+
+    return (
+        f"Trecho mais próximo encontrado na página {best_page} desta edição "
+        f"(modo sem IA no momento): {snippet}"
+    )
+
+
+def _ask_groq(
+    question: str,
+    *,
+    hit_page: int,
+    pages: dict[int, str],
+    meta: dict[str, Any],
+    history: list[dict[str, str]] | None = None,
+) -> str | None:
+    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    model = (os.getenv("GROQ_MODEL") or "llama-3.1-8b-instant").strip()
+
+    doc_label_parts = []
+    if meta.get("edition_label"):
+        doc_label_parts.append(f"Edição {meta['edition_label']}")
+    elif meta.get("edition"):
+        doc_label_parts.append(f"Edição {meta['edition']}")
+    if meta.get("publication_date"):
+        doc_label_parts.append(f"Data {meta['publication_date']}")
+    doc_label = " · ".join(doc_label_parts) or str(meta.get("document_id") or "Edição do DOM")
+
+    blocks = []
+    for p in sorted(pages):
+        tag = " (página do card)" if p == hit_page else ""
+        blocks.append(f"--- Página {p}{tag} ---\n{pages[p]}")
+    context_text = "\n\n".join(blocks)
+
+    system = (
+        "Você é o assistente do Ofício Claro para tirar dúvidas sobre UMA edição específica "
+        "do Diário Oficial do Município de Bauru. "
+        "Responda em português, em 2 a 5 frases objetivas e diretas, usando EXCLUSIVAMENTE "
+        "os trechos fornecidos desta edição. "
+        "Explique claramente o que foi decidido, estabelecido, alterado ou exigido em relação à pergunta. "
+        "Cite sempre a(s) página(s) consultada(s) entre parênteses, ex.: (p. 4). "
+        "Se a informação pedida NÃO constar nos trechos fornecidos desta edição, diga claramente "
+        "que não consta nos trechos consultados deste documento. "
+        "Nunca invente números, datas, valores, nomes ou prazos. "
+        "Não repita a pergunta do usuário no início e não use markdown pesado (sem títulos # ou tabelas)."
+    )
+
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": system},
+        {
+            "role": "user",
+            "content": (
+                f"Documento selecionado: {doc_label}\n"
+                f"Trechos disponíveis desta edição:\n\n{context_text}"
+            ),
+        },
+        {
+            "role": "assistant",
+            "content": "Entendido. Vou responder apenas com base nesses trechos desta edição, citando as páginas.",
+        },
+    ]
+
+    for turn in (history or [])[-_MAX_HISTORY_TURNS * 2 :]:
+        role = (turn.get("role") or "").strip().lower()
+        content = (turn.get("content") or "").strip()
+        if role in {"user", "assistant"} and content:
+            messages.append({"role": role, "content": content[:500]})
+
+    messages.append({"role": "user", "content": question.strip()[:300]})
+
+    body = {
+        "model": model,
+        "temperature": 0.15,
+        "max_tokens": 360,
+        "messages": messages,
+    }
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        text = (
+            (((payload.get("choices") or [{}])[0]).get("message") or {}).get("content")
+            or ""
+        ).strip()
+        if not text or len(text) < 12:
+            return None
+        if len(text) > _MAX_ANSWER_CHARS:
+            text = text[: _MAX_ANSWER_CHARS - 1].rstrip() + "…"
+        return text
+    except (
+        urllib.error.URLError,
+        urllib.error.HTTPError,
+        TimeoutError,
+        json.JSONDecodeError,
+        TypeError,
+        ValueError,
+        KeyError,
+    ):
+        return None
+
+
+def answer_document_question(
+    *,
+    document_id: str,
+    page: int,
+    question: str,
+    history: list[dict[str, str]] | None = None,
+) -> dict[str, Any]:
+    doc_id = sanitize_document_id(document_id) or ""
+    q = (question or "").strip()
+    hit_page = max(1, int(page or 1))
+
+    # Bloqueia apenas prompt injection / pedidos claramente fora de contexto;
+    # perguntas curtas ("o que foi decidido?", "quais prazos?") são válidas no escopo do PDF.
+    guard = assess_query_guard(q)
+    if guard.blocked and guard.refusal_reason in {"malicious_prompt", "out_of_scope_topic"}:
+        return {
+            "document_id": doc_id,
+            "page": hit_page,
+            "question": q,
+            "answer": (
+                "Aqui só respondo perguntas sobre o conteúdo deste documento oficial "
+                "selecionado. Pergunte, por exemplo, o que foi decidido, regras, prazos ou nomes citados."
+            ),
+            "pages_used": [],
+            "citations": [],
+            "mode": "guard",
+            "source": "none",
+        }
+
+    pages, source = _select_context_pages(doc_id, hit_page, q)
+    if not pages:
+        return {
+            "document_id": doc_id,
+            "page": hit_page,
+            "question": q,
+            "answer": (
+                "Não há texto indexado disponível para esta edição neste servidor. "
+                "Use o botão Abrir PDF para consultar o arquivo oficial."
+            ),
+            "pages_used": [],
+            "citations": [],
+            "mode": "unavailable",
+            "source": "none",
+        }
+
+    meta = _document_meta(doc_id)
+    pages_used = sorted(pages.keys())
+
+    answer = None
+    mode = "deterministic"
+    if _groq_qa_enabled():
+        answer = _ask_groq(
+            q,
+            hit_page=hit_page,
+            pages=pages,
+            meta=meta,
+            history=history,
+        )
+        if answer:
+            mode = "groq"
+
+    if not answer:
+        answer = _deterministic_fallback(q, hit_page=hit_page, pages=pages)
+
+    citations = _build_citations(pages_used, answer, meta.get("source_url"))
+    return {
+        "document_id": doc_id,
+        "page": hit_page,
+        "question": q,
+        "answer": answer,
+        "pages_used": pages_used,
+        "citations": citations,
+        "mode": mode,
+        "source": source,
+    }

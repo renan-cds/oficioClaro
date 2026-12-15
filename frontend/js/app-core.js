@@ -221,6 +221,24 @@
           <p class="card-resumo-why summary-text why-summary"></p>
           <p class="excerpt-label">Trecho na página</p>
           <blockquote class="doc-excerpt card-resumo-excerpt"></blockquote>
+          ${
+            canResumo
+              ? `<div class="doc-qa-box" data-doc-qa-box data-doc-id="${escapeHtml(docId)}" data-page-num="${escapeHtml(pageNum)}">
+            <p class="excerpt-label">Perguntar sobre esta edição</p>
+            <div class="doc-qa-chips">
+              <button type="button" class="doc-qa-chip" data-doc-qa-chip="O que foi decidido neste ato?">O que foi decidido?</button>
+              <button type="button" class="doc-qa-chip" data-doc-qa-chip="Quais regras, requisitos ou prazos estão definidos?">Regras e prazos</button>
+              <button type="button" class="doc-qa-chip" data-doc-qa-chip="Quem é afetado ou citado neste documento?">Quem é afetado?</button>
+            </div>
+            <div class="doc-qa-thread" data-doc-qa-thread hidden></div>
+            <p class="doc-qa-status pdf-status" data-doc-qa-status hidden aria-live="polite"></p>
+            <form class="doc-qa-form" data-doc-qa-form>
+              <input type="text" class="doc-qa-input" data-doc-qa-input maxlength="250" placeholder="Pergunte algo sobre este PDF…" aria-label="Perguntar sobre esta edição" />
+              <button type="submit" class="doc-qa-submit" data-doc-qa-submit>Perguntar</button>
+            </form>
+          </div>`
+              : ""
+          }
         </div>
       </article>
     `;
@@ -433,8 +451,169 @@
       });
     });
 
+    function resetDocQaBox(box, docId, pageNum) {
+      if (!box) return;
+      box.dataset.docId = docId || "";
+      box.dataset.pageNum = pageNum ? String(pageNum) : "";
+      box._qaHistory = [];
+      const thread = box.querySelector("[data-doc-qa-thread]");
+      const status = box.querySelector("[data-doc-qa-status]");
+      const input = box.querySelector("[data-doc-qa-input]");
+      if (thread) {
+        thread.innerHTML = "";
+        thread.hidden = true;
+      }
+      if (status) {
+        status.textContent = "";
+        status.hidden = true;
+      }
+      if (input) input.value = "";
+      box.hidden = !(docId && pageNum);
+    }
+
+    function appendDocQaTurn(thread, role, text, citations) {
+      if (!thread) return;
+      thread.hidden = false;
+      const item = document.createElement("div");
+      item.className = `doc-qa-item ${role === "user" ? "is-user" : "is-assistant"}`;
+      const p = document.createElement("p");
+      p.style.margin = "0";
+      p.textContent = text;
+      item.appendChild(p);
+      if (role === "assistant" && Array.isArray(citations) && citations.length) {
+        const cites = document.createElement("div");
+        cites.className = "doc-qa-cites";
+        const label = document.createElement("span");
+        label.textContent = "Fontes:";
+        cites.appendChild(label);
+        for (const c of citations) {
+          if (!c || !c.page) continue;
+          if (c.pdf_url) {
+            const a = document.createElement("a");
+            a.className = "doc-qa-cite-link";
+            a.href = c.pdf_url;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.textContent = `p. ${c.page}`;
+            cites.appendChild(a);
+          } else {
+            const span = document.createElement("span");
+            span.className = "doc-qa-cite-link";
+            span.textContent = `p. ${c.page}`;
+            cites.appendChild(span);
+          }
+        }
+        item.appendChild(cites);
+      }
+      thread.appendChild(item);
+    }
+
+    async function runDocumentQa(box, rawQuestion) {
+      if (!box) return;
+      const question = String(rawQuestion || "").trim().slice(0, 300);
+      const docId = box.dataset.docId || "";
+      const pageNum = parseInt(box.dataset.pageNum || "0", 10) || 1;
+      if (!docId || question.length < 2) return;
+      if (box.dataset.qaBusy === "1") return;
+
+      const thread = box.querySelector("[data-doc-qa-thread]");
+      const status = box.querySelector("[data-doc-qa-status]");
+      const input = box.querySelector("[data-doc-qa-input]");
+      const submit = box.querySelector("[data-doc-qa-submit]");
+      const chips = box.querySelectorAll("[data-doc-qa-chip]");
+
+      box.dataset.qaBusy = "1";
+      if (submit) submit.disabled = true;
+      chips.forEach((c) => {
+        c.disabled = true;
+      });
+      if (input) input.value = "";
+
+      const history = Array.isArray(box._qaHistory) ? box._qaHistory : [];
+      appendDocQaTurn(thread, "user", question, null);
+      if (status) {
+        status.hidden = false;
+        status.textContent = "Consultando esta edição…";
+      }
+
+      try {
+        const res = await fetch("/api/document-qa", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({
+            document_id: docId,
+            page: pageNum,
+            question,
+            history: history.slice(-6),
+          }),
+        });
+        const data = res.ok ? await res.json() : null;
+        if (!box.isConnected) return;
+        if (status) {
+          status.hidden = true;
+          status.textContent = "";
+        }
+        if (!data || !data.answer) {
+          const msg =
+            res.status === 429
+              ? "Muitas perguntas seguidas. Aguarde alguns segundos e tente de novo."
+              : "Não foi possível consultar esta edição agora.";
+          if (status) {
+            status.hidden = false;
+            status.textContent = msg;
+          }
+          return;
+        }
+        appendDocQaTurn(thread, "assistant", data.answer, data.citations || []);
+        history.push({ role: "user", content: question });
+        history.push({ role: "assistant", content: data.answer });
+        box._qaHistory = history.slice(-8);
+      } catch {
+        if (!box.isConnected) return;
+        if (status) {
+          status.hidden = false;
+          status.textContent = "Falha de conexão ao consultar esta edição.";
+        }
+      } finally {
+        box.dataset.qaBusy = "0";
+        if (submit) submit.disabled = false;
+        chips.forEach((c) => {
+          c.disabled = false;
+        });
+      }
+    }
+
     if (resultsEl) {
+      resultsEl.addEventListener("submit", (event) => {
+        const qaForm = event.target.closest("[data-doc-qa-form]");
+        if (!qaForm) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const box = qaForm.closest("[data-doc-qa-box]");
+        const input = qaForm.querySelector("[data-doc-qa-input]");
+        runDocumentQa(box, input ? input.value : "");
+      });
+
       resultsEl.addEventListener("click", (event) => {
+        const qaChip = event.target.closest("[data-doc-qa-chip]");
+        if (qaChip) {
+          event.preventDefault();
+          event.stopPropagation();
+          const box = qaChip.closest("[data-doc-qa-box]");
+          runDocumentQa(box, qaChip.dataset.docQaChip || qaChip.textContent || "");
+          return;
+        }
+        if (event.target.closest("[data-doc-qa-box]")) {
+          if (!event.target.closest("a.doc-qa-cite-link")) {
+            event.stopPropagation();
+          }
+          return;
+        }
+
         const resumoBtn = event.target.closest("[data-card-resumo]");
         if (resumoBtn) {
           event.preventDefault();
@@ -636,6 +815,8 @@
         );
 
         // Resumo contextual (texto das páginas vizinhas só no backend).
+        const detailQaBox = document.getElementById("detail-doc-qa-box");
+        resetDocQaBox(detailQaBox, docId, pageNum);
         const searchQuery = (queryInput?.value || "").trim();
         if (docId && pageNum && searchQuery && detailWhySummary) {
           const token = ++activeSummaryToken;
@@ -715,6 +896,27 @@
       downloadBtn.addEventListener("click", () => {
         const url = detailBody?.dataset.pdfUrl;
         if (url) window.open(url, "_blank", "noopener,noreferrer");
+      });
+    }
+
+    const detailQaBoxEl = document.getElementById("detail-doc-qa-box");
+    if (detailQaBoxEl && !detailQaBoxEl.dataset.qaBound) {
+      detailQaBoxEl.dataset.qaBound = "1";
+      detailQaBoxEl.addEventListener("click", (event) => {
+        const chip = event.target.closest("[data-doc-qa-chip]");
+        if (!chip) return;
+        event.preventDefault();
+        runDocumentQa(
+          detailQaBoxEl,
+          chip.dataset.docQaChip || chip.textContent || ""
+        );
+      });
+      detailQaBoxEl.addEventListener("submit", (event) => {
+        const qaForm = event.target.closest("[data-doc-qa-form]");
+        if (!qaForm) return;
+        event.preventDefault();
+        const input = qaForm.querySelector("[data-doc-qa-input]");
+        runDocumentQa(detailQaBoxEl, input ? input.value : "");
       });
     }
 

@@ -198,6 +198,145 @@ button.card-link {
   font-style: italic;
 }
 
+.doc-qa-box {
+  margin-top: 0.9rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed rgba(69, 46, 158, 0.18);
+}
+
+.doc-qa-box .excerpt-label {
+  margin: 0 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.doc-qa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.55rem;
+}
+
+.doc-qa-chip {
+  appearance: none;
+  border: 1px solid rgba(69, 46, 158, 0.22);
+  background: rgba(247, 244, 255, 0.9);
+  color: var(--ink, #1c1630);
+  border-radius: 999px;
+  padding: 0.28rem 0.65rem;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.doc-qa-chip:hover:not(:disabled) {
+  background: rgba(107, 76, 230, 0.12);
+  border-color: rgba(107, 76, 230, 0.45);
+}
+
+.doc-qa-chip:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.doc-qa-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.6rem;
+}
+
+.doc-qa-item {
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.88rem;
+  line-height: 1.42;
+}
+
+.doc-qa-item.is-user {
+  align-self: flex-end;
+  max-width: 92%;
+  background: rgba(107, 76, 230, 0.12);
+  color: var(--ink, #1c1630);
+  font-weight: 600;
+}
+
+.doc-qa-item.is-assistant {
+  background: #ffffff;
+  border: 1px solid rgba(69, 46, 158, 0.14);
+  color: var(--ink, #1c1630);
+}
+
+.doc-qa-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.doc-qa-cite-link {
+  display: inline-block;
+  padding: 0.12rem 0.48rem;
+  border-radius: 999px;
+  background: rgba(107, 76, 230, 0.1);
+  color: var(--leaf, #5534d6);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.doc-qa-cite-link:hover {
+  text-decoration: underline;
+}
+
+.doc-qa-form {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+
+.doc-qa-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.48rem 0.7rem;
+  border: 1px solid rgba(69, 46, 158, 0.24);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink, #1c1630);
+  font: inherit;
+  font-size: 0.88rem;
+}
+
+.doc-qa-input:focus {
+  outline: 2px solid rgba(107, 76, 230, 0.3);
+  border-color: var(--leaf, #6b4ce6);
+}
+
+.doc-qa-submit {
+  flex: 0 0 auto;
+  appearance: none;
+  border: 0;
+  border-radius: 10px;
+  padding: 0.5rem 0.85rem;
+  background: var(--leaf, #6b4ce6);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.doc-qa-submit:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
 .icon-btn {
   appearance: none;
   border: 0;

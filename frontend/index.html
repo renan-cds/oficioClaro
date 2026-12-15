@@ -229,6 +229,27 @@
             <p id="detail-why-summary" class="summary-text why-summary"></p>
             <p class="excerpt-label">Trecho na página</p>
             <blockquote id="detail-summary" class="doc-excerpt"></blockquote>
+            <div id="detail-doc-qa-box" class="doc-qa-box" data-doc-qa-box hidden>
+              <p class="excerpt-label">Perguntar sobre esta edição</p>
+              <div class="doc-qa-chips">
+                <button type="button" class="doc-qa-chip" data-doc-qa-chip="O que foi decidido neste ato?">O que foi decidido?</button>
+                <button type="button" class="doc-qa-chip" data-doc-qa-chip="Quais regras, requisitos ou prazos estão definidos?">Regras e prazos</button>
+                <button type="button" class="doc-qa-chip" data-doc-qa-chip="Quem é afetado ou citado neste documento?">Quem é afetado?</button>
+              </div>
+              <div class="doc-qa-thread" data-doc-qa-thread hidden></div>
+              <p class="doc-qa-status pdf-status" data-doc-qa-status hidden aria-live="polite"></p>
+              <form class="doc-qa-form" data-doc-qa-form>
+                <input
+                  type="text"
+                  class="doc-qa-input"
+                  data-doc-qa-input
+                  maxlength="250"
+                  placeholder="Pergunte algo sobre este PDF…"
+                  aria-label="Perguntar sobre esta edição"
+                />
+                <button type="submit" class="doc-qa-submit" data-doc-qa-submit>Perguntar</button>
+              </form>
+            </div>
           </div>
           <button type="button" id="detail-download" class="btn-secondary full">
             Salvar PDF

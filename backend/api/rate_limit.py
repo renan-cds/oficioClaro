@@ -27,6 +27,7 @@ def _limit_for(bucket: str) -> tuple[int, float]:
     defaults = {
         "search": (30, 60.0),
         "summary": (20, 60.0),
+        "document_qa": (12, 60.0),
         "locate": (40, 60.0),
         "feedback": (15, 60.0),
         "usage": (60, 60.0),
