@@ -168,3 +168,58 @@ def test_clean_groq_api_key_sanitizes_common_paste_issues(monkeypatch):
     assert clean_groq_api_key() == "gsk_abc456"
 
 
+def test_groq_model_fallback_and_autodiscovery(monkeypatch):
+    import io
+    import json
+    import urllib.error
+    import urllib.request
+
+    from backend.generation import groq_http
+
+    groq_http._CACHED_WORKING_MODEL = None
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_fake")
+    monkeypatch.setenv("GROQ_MODEL", "llama-3.1-8b-instant")
+
+    tried_models: list[str] = []
+
+    class _FakeResp:
+        def __init__(self, payload: dict):
+            self._data = json.dumps(payload).encode("utf-8")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return self._data
+
+    def _fake_urlopen(req, timeout=10):
+        if req.full_url.endswith("/models"):
+            return _FakeResp({"data": [{"id": "whisper-large-v3"}, {"id": "custom/chat-fast-2026"}]})
+        body = json.loads(req.data.decode("utf-8"))
+        model = body["model"]
+        tried_models.append(model)
+        if model != "openai/gpt-oss-20b":
+            raise urllib.error.HTTPError(
+                req.full_url,
+                404,
+                "Not Found",
+                {},
+                io.BytesIO(b'{"error":{"code":"model_not_found"}}'),
+            )
+        assert body.get("reasoning_effort") == "low"
+        assert body.get("include_reasoning") is False
+        return _FakeResp({"choices": [{"message": {"content": "Resposta com sucesso (p. 16)."}}]})
+
+    monkeypatch.setattr(urllib.request, "urlopen", _fake_urlopen)
+    text, err = groq_http.groq_chat_completion(messages=[{"role": "user", "content": "oi"}])
+    assert err is None
+    assert text == "Resposta com sucesso (p. 16)."
+    assert tried_models == ["llama-3.1-8b-instant", "openai/gpt-oss-20b"]
+    assert groq_http._CACHED_WORKING_MODEL == "openai/gpt-oss-20b"
+    groq_http._CACHED_WORKING_MODEL = None
+
+
+
