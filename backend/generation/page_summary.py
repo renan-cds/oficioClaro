@@ -453,30 +453,34 @@ def _summarize_with_groq(
     hit_page: int,
     pages: dict[int, str],
 ) -> str | None:
+    from backend.generation.document_qa import _slice_around_terms
     from backend.generation.groq_http import clean_groq_api_key, groq_chat_completion
 
     if not clean_groq_api_key():
         return None
+    q_terms = distinctive_tokens(query) or [
+        w for w in normalize(query).split() if len(w) > 2
+    ]
     blocks = []
     for page in sorted(pages):
         marker = " (página da ocorrência)" if page == hit_page else ""
-        blocks.append(
-            f"--- Página {page}{marker} ---\n{_clip(pages[page], 1800)}"
-        )
+        limit = 2800 if page == hit_page else 1600
+        sliced = _slice_around_terms(pages[page], q_terms, limit)
+        blocks.append(f"--- Página {page}{marker} ---\n{sliced}")
     system = (
         "Você resume publicações oficiais do município de Bauru. "
-        "Explique em português, em 2 a 4 frases curtas, por que o termo buscado "
-        "aparece nesse trecho, usando APENAS o texto das páginas fornecidas. "
+        "Explique em português, em 2 a 4 frases curtas, o que o ato ou trecho encontrado "
+        "estabelece, decide ou publica em relação ao tema buscado, usando APENAS o texto das páginas fornecidas. "
         "Se houver lista com número ao lado do nome, diga se o número é "
         "INSCRIÇÃO de concurso ou MATRÍCULA funcional e PARA QUE serve aquela lista "
         "(ex.: convocação para Prova Objetiva do cargo X, Edital Y). "
         "Cite só o nome e o código da pessoa buscada — NÃO copie a lista inteira. "
-        "Não repita a pergunta ou frase buscada pelo usuário no início; vá direto ao ponto. "
+        "NUNCA repita a frase buscada pelo usuário no início (ex.: não escreva 'O termo X aparece...'); vá direto ao conteúdo do ato. "
         "Não invente números, datas, nomes, cargos ou atos. "
         "Responda só o resumo, sem markdown e sem colar trechos longos."
     )
     user = (
-        f"Termo buscado: {query}\n"
+        f"Tema buscado: {query}\n"
         f"Página da ocorrência: {hit_page}\n\n"
         + "\n\n".join(blocks)
     )
@@ -494,6 +498,13 @@ def _summarize_with_groq(
     if len(text) > _MAX_SUMMARY_CHARS:
         text = text[: _MAX_SUMMARY_CHARS - 1].rstrip() + "…"
     if len(extract_roster_rows(text)) >= 4:
+        return None
+    norm_text = normalize(text)
+    hit_norm = normalize(pages.get(hit_page, ""))
+    if any(t in hit_norm for t in q_terms) and any(
+        neg in norm_text
+        for neg in ("nao aparece", "nao consta", "nao foi encontrad", "nao ha mencao")
+    ):
         return None
     joined = normalize(" ".join(pages.values()))
     for year in re.findall(r"\b(?:19|20)\d{2}\b", text):
