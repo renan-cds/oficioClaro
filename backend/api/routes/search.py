@@ -13,7 +13,10 @@ from pydantic import BaseModel, Field
 from backend.api.rate_limit import enforce_rate_limit
 from backend.generation.ai_orchestrator import generate_search_response
 from backend.generation.llm import ollama_status
-from backend.generation.result_cards import act_to_result_card
+from backend.generation.result_cards import (
+    act_to_result_card,
+    sort_acts_newest_first,
+)
 from backend.indexing.scope import build_scope_note
 from backend.retrieval.locate import build_locate_response
 from backend.retrieval.person_timeline import build_person_timeline
@@ -100,9 +103,9 @@ def person_timeline(
     payload = build_person_timeline(
         query, limit=limit, municipality=municipality
     )
-    acts = payload.get("acts") or []
-    cards = [act_to_result_card(act) for act in acts[:limit]]
-    return {**payload, "result_cards": cards}
+    acts = sort_acts_newest_first((payload.get("acts") or [])[:limit])
+    cards = [act_to_result_card(act) for act in acts]
+    return {**payload, "acts": acts, "result_cards": cards}
 
 
 @router.get("/health")
@@ -185,8 +188,8 @@ def _run_search(body: SearchRequest, *, on_stage=None) -> SearchResponse:
         year=body.year,
         on_stage=on_stage,
     )
-    acts = validated.get("acts", [])
-    cards = [act_to_result_card(act) for act in acts[: body.limit]]
+    acts = sort_acts_newest_first(validated.get("acts", [])[: body.limit])
+    cards = [act_to_result_card(act) for act in acts]
     response = SearchResponse(
         status=validated.get("status", "error"),
         answer=validated.get("answer", ""),
@@ -234,10 +237,11 @@ def query_unified(request: Request, body: SearchRequest) -> dict[str, Any]:
         payload = build_locate_response(
             body.query, limit=max(body.limit, 20), municipality=body.municipality
         )
-        acts = payload.get("acts", [])
-        cards = [act_to_result_card(act) for act in acts[: body.limit]]
+        acts = sort_acts_newest_first(payload.get("acts", [])[: body.limit])
+        cards = [act_to_result_card(act) for act in acts]
         return {
             **payload,
+            "acts": acts,
             "result_cards": cards,
             "hit_count": len(acts),
             "query_kind": plan.kind.value,

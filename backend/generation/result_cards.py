@@ -2,10 +2,60 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from backend.api.pdf_urls import download_url, local_pdf_path, viewer_url
 from backend.ingestion.metadata import format_edition_display
+
+_ISO_DATE_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})")
+_BR_DATE_RE = re.compile(r"^(\d{2})/(\d{2})/(\d{4})$")
+_DOC_DATE_RE = re.compile(r"dom_(\d{4})(\d{2})(\d{2})_", re.IGNORECASE)
+
+
+def format_date_br(raw: str | None) -> str | None:
+    """Formata data ISO (YYYY-MM-DD) para o padrão brasileiro dd/mm/aaaa."""
+    if not raw:
+        return None
+    text = str(raw).strip()
+    if not text:
+        return None
+    m = _ISO_DATE_RE.match(text)
+    if m:
+        return f"{m.group(3)}/{m.group(2)}/{m.group(1)}"
+    if _BR_DATE_RE.match(text):
+        return text
+    return text
+
+
+def _iso_date_key(item: dict[str, Any]) -> str:
+    raw = str(item.get("publication_date") or "").strip()
+    m = _ISO_DATE_RE.match(raw)
+    if m:
+        return f"{m.group(1)}-{m.group(2)}-{m.group(3)}"
+    mb = _BR_DATE_RE.match(raw)
+    if mb:
+        return f"{mb.group(3)}-{mb.group(2)}-{mb.group(1)}"
+    doc_id = str(item.get("document_id") or "")
+    md = _DOC_DATE_RE.search(doc_id)
+    if md:
+        return f"{md.group(1)}-{md.group(2)}-{md.group(3)}"
+    return ""
+
+
+def sort_acts_newest_first(acts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ordena resultados por data de publicação decrescente (mais recentes primeiro)."""
+
+    def _key(act: dict[str, Any]) -> tuple[int, str, int, int]:
+        iso = _iso_date_key(act)
+        has_date = 1 if iso else 0
+        raw_ed = act.get("edition")
+        edition_num = int(raw_ed) if isinstance(raw_ed, int) or (isinstance(raw_ed, str) and raw_ed.isdigit()) else -1
+        raw_page = act.get("page_number")
+        page_num = int(raw_page) if isinstance(raw_page, int) or (isinstance(raw_page, str) and raw_page.isdigit()) else 999999
+        return (has_date, iso, edition_num, -page_num)
+
+    return sorted(acts, key=_key, reverse=True)
 
 
 def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
@@ -62,10 +112,12 @@ def act_to_result_card(act: dict[str, Any]) -> dict[str, Any]:
         badge = "Oficial"
     else:
         badge = "Índice"
+    pub_date = act.get("publication_date")
     return {
         "title": title,
         "category": act_type,
-        "publication_date": act.get("publication_date"),
+        "publication_date": pub_date,
+        "publication_date_display": format_date_br(pub_date),
         "page_label": page_label,
         "edition_display": edition_display,
         "snippet": snippet,

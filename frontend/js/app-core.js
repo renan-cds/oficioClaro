@@ -98,8 +98,42 @@
     return name.toLowerCase().endsWith(".pdf") ? name : "";
   }
 
+  function formatDateBr(raw) {
+    if (!raw) return "";
+    const text = String(raw).trim();
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      return `${iso[3]}/${iso[2]}/${iso[1]}`;
+    }
+    return text;
+  }
+
+  function dateSortKey(item) {
+    const raw = String((item && item.publication_date) || "").trim();
+    const iso = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+    const br = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+    const doc = String((item && item.document_id) || "");
+    const dm = doc.match(/dom_(\d{4})(\d{2})(\d{2})_/i);
+    if (dm) return `${dm[1]}-${dm[2]}-${dm[3]}`;
+    return "";
+  }
+
+  function sortItemsNewestFirst(items) {
+    return [...items].sort((a, b) => {
+      const da = dateSortKey(a);
+      const db = dateSortKey(b);
+      if (da !== db) return db.localeCompare(da);
+      const pa = a && a.page_number != null ? Number(a.page_number) : 999999;
+      const pb = b && b.page_number != null ? Number(b.page_number) : 999999;
+      return pa - pb;
+    });
+  }
+
   function cardMetaParts(card) {
-    return [card.publication_date, editionLabel(card), card.page_label]
+    const dateLabel = card.publication_date_display || formatDateBr(card.publication_date);
+    return [dateLabel, editionLabel(card), card.page_label]
       .map((part) => String(part || "").trim())
       .filter(Boolean);
   }
@@ -194,8 +228,8 @@
 
   function renderResponseHtml(payload, opts) {
     const status = payload.status || "error";
-    const cards = payload.result_cards || [];
-    const acts = payload.acts || [];
+    const cards = sortItemsNewestFirst(payload.result_cards || []);
+    const acts = sortItemsNewestFirst(payload.acts || []);
     const count = cards.length || acts.length;
     const answer = (payload.answer || "").trim();
     const resolved = (payload.query_resolved || "").trim();

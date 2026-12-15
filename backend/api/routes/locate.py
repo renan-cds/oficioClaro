@@ -8,7 +8,10 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
 from backend.api.rate_limit import enforce_rate_limit
-from backend.generation.result_cards import act_to_result_card
+from backend.generation.result_cards import (
+    act_to_result_card,
+    sort_acts_newest_first,
+)
 from backend.retrieval.locate import build_locate_response
 from backend.retrieval.query_guard import assess_query_guard
 
@@ -80,8 +83,8 @@ def _locate(
             hit_count=0,
         )
     payload = build_locate_response(q, limit=limit, municipality=municipality)
-    acts = payload.get("acts", [])
-    cards = [act_to_result_card(act) for act in acts[:limit]]
+    acts = sort_acts_newest_first(payload.get("acts", [])[:limit])
+    cards = [act_to_result_card(act) for act in acts]
     return LocateResponse(
         status=payload.get("status", "not_found"),
         answer=payload.get("answer", ""),
