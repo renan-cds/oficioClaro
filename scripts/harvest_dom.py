@@ -46,16 +46,28 @@ def fetch_listing(
     http_first: bool = True,
 ) -> tuple[str | None, str | None]:
     errors: list[str] = []
-    for use_https in (not http_first, http_first):
-        url = listing_url(year, month, use_https=use_https)
-        try:
-            with _client(http_first) as client:
-                response = client.get(url)
-                if response.status_code == 200 and len(response.text) > 500:
-                    return response.text, url
-                errors.append(f"{url} HTTP {response.status_code}")
-        except Exception as exc:  # noqa: BLE001
-            errors.append(f"{url} {exc}")
+    pad_options = (True, False) if month < 10 else (True,)
+    fallback_html: tuple[str, str] | None = None
+    for zero_pad in pad_options:
+        for use_https in (not http_first, http_first):
+            url = listing_url(year, month, use_https=use_https, zero_pad=zero_pad)
+            try:
+                with _client(http_first) as client:
+                    response = client.get(url)
+                    if response.status_code == 200 and len(response.text) > 500:
+                        items = parse_listing_html(
+                            response.text, listing_year=year, listing_month=month
+                        )
+                        if items:
+                            return response.text, url
+                        if fallback_html is None:
+                            fallback_html = (response.text, url)
+                        break
+                    errors.append(f"{url} HTTP {response.status_code}")
+            except Exception as exc:  # noqa: BLE001
+                errors.append(f"{url} {exc}")
+    if fallback_html is not None:
+        return fallback_html
     return None, "; ".join(errors)
 
 

@@ -139,9 +139,16 @@ def parse_listing_html(
     return sorted(merged.values(), key=lambda d: d.publication_date, reverse=True)
 
 
-def listing_url(year: int, month: int, *, use_https: bool = True) -> str:
+def listing_url(
+    year: int,
+    month: int,
+    *,
+    use_https: bool = True,
+    zero_pad: bool = True,
+) -> str:
     scheme = "https" if use_https else "http"
+    month_str = f"{month:02d}" if zero_pad else str(month)
     return (
         f"{scheme}://www2.bauru.sp.gov.br/juridico/diariooficial.aspx"
-        f"?a={year}&m={month}"
+        f"?a={year}&m={month_str}"
     )
