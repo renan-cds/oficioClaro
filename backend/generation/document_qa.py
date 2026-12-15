@@ -133,6 +133,55 @@ def _search_pages_within_document(
     return out
 
 
+def _slice_around_terms(text: str, terms: list[str], max_len: int) -> str:
+    """Recorta uma página longa em volta dos termos da pergunta em vez de cortar do início."""
+    cleaned = re.sub(r"\s+", " ", text).strip()
+    if len(cleaned) <= max_len:
+        return cleaned
+    if not terms:
+        return cleaned[: max_len - 1].rstrip() + "…"
+
+    norm = normalize(cleaned)
+    best_pos = -1
+    best_hits = 0
+    window_norm = max(300, int(max_len * 0.7))
+    # Avalia posições onde qualquer termo da pergunta aparece e escolhe a janela mais densa.
+    checked: set[int] = set()
+    for term in terms:
+        start_idx = 0
+        for _ in range(6):
+            idx = norm.find(term, start_idx)
+            if idx < 0:
+                break
+            bucket = idx // 120
+            if bucket not in checked:
+                checked.add(bucket)
+                win_start = max(0, idx - window_norm // 3)
+                win_end = min(len(norm), win_start + window_norm)
+                seg = norm[win_start:win_end]
+                hits = sum(1 for t in terms if t in seg)
+                if hits > best_hits:
+                    best_hits = hits
+                    best_pos = idx
+            start_idx = idx + len(term)
+
+    if best_pos < 0:
+        return cleaned[: max_len - 1].rstrip() + "…"
+
+    ratio = len(cleaned) / max(1, len(norm))
+    center = int(best_pos * ratio)
+    start = max(0, center - max_len // 3)
+    end = min(len(cleaned), start + max_len)
+    if end == len(cleaned):
+        start = max(0, end - max_len)
+    snippet = cleaned[start:end].strip()
+    if start > 0:
+        snippet = "…" + snippet
+    if end < len(cleaned):
+        snippet = snippet + "…"
+    return snippet
+
+
 def _select_context_pages(
     document_id: str,
     hit_page: int,
@@ -147,6 +196,14 @@ def _select_context_pages(
     }
     matched_pages = _search_pages_within_document(document_id, question, limit=5)
 
+    q_terms = [
+        normalize(raw)
+        for raw in _TOKEN_RE.findall(question or "")
+        if len(normalize(raw)) > 2
+        and normalize(raw) not in STOPWORDS
+        and normalize(raw) not in CHAT_NOISE
+    ]
+
     # Prioridade: página da ocorrência, páginas encontradas pela pergunta, vizinhas imediatas.
     priority_order: list[int] = []
     for p in [hit_page, *matched_pages.keys(), hit_page + 1, hit_page - 1, hit_page + 2, hit_page - 2]:
@@ -160,9 +217,8 @@ def _select_context_pages(
         text = adj_pages.get(p) or matched_pages.get(p) or ""
         if not text.strip():
             continue
-        cleaned = re.sub(r"\s+", " ", text).strip()
-        if len(cleaned) > _MAX_PAGE_SLICE:
-            cleaned = cleaned[: _MAX_PAGE_SLICE - 1].rstrip() + "…"
+        page_limit = 3400 if p == hit_page else _MAX_PAGE_SLICE
+        cleaned = _slice_around_terms(text, q_terms, page_limit)
         if len(cleaned) > budget and merged:
             break
         merged[p] = cleaned
