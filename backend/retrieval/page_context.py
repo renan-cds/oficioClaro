@@ -45,20 +45,25 @@ def _from_chunks(document_id: str, pages: list[int]) -> dict[int, str]:
     except (OSError, sqlite3.Error):
         return {}
     try:
-        for page in pages:
-            rows = db.execute(
-                """
-                SELECT text FROM chunks
-                WHERE document_id = ? AND page_number = ?
-                ORDER BY chunk_id
-                """,
-                (doc_id, page),
-            ).fetchall()
-            parts = [(row["text"] or "").strip() for row in rows if row["text"]]
-            if parts:
-                # Junta janelas da mesma página sem duplicar demais.
-                joined = "\n".join(parts)
-                out[page] = joined
+        placeholders = ",".join("?" for _ in pages)
+        rows = db.execute(
+            f"""
+            SELECT page_number, text FROM chunks
+            WHERE document_id = ? AND page_number IN ({placeholders})
+            ORDER BY page_number, chunk_id
+            """,
+            [doc_id, *pages],
+        ).fetchall()
+        grouped: dict[int, list[str]] = {}
+        for row in rows:
+            txt = (row["text"] or "").strip()
+            if not txt:
+                continue
+            pnum = int(row["page_number"])
+            grouped.setdefault(pnum, []).append(txt)
+        for pnum, parts in grouped.items():
+            # Junta janelas da mesma página sem duplicar demais.
+            out[pnum] = "\n".join(parts)
     except sqlite3.Error:
         return {}
     finally:

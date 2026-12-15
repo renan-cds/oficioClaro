@@ -61,6 +61,7 @@ def init_schema(conn: sqlite3.Connection) -> None:
             department TEXT,
             metadata_confidence TEXT
         );
+        CREATE INDEX IF NOT EXISTS idx_chunks_doc_page ON chunks(document_id, page_number);
 
         CREATE TABLE IF NOT EXISTS identifiers (
             identifier_id TEXT PRIMARY KEY,
