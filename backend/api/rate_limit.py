@@ -26,6 +26,8 @@ def _limit_for(bucket: str) -> tuple[int, float]:
     """Retorna (max_hits, window_seconds)."""
     defaults = {
         "search": (30, 60.0),
+        "chat": (20, 60.0),
+        "pdf_download": (30, 60.0),
         "summary": (20, 60.0),
         "document_qa": (12, 60.0),
         "locate": (40, 60.0),

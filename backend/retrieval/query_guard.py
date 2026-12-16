@@ -92,13 +92,27 @@ _ASSISTANT_FILLERS = frozenset(
 # Sinais de busca no DOM / administração municipal.
 _DOM_SIGNAL_RE = re.compile(
     r"\b("
-    r"decreto|portaria|resolu[cç][aã]o|lei|edital|preg[aã]o|contrato|"
-    r"homologa[cç][aã]o|nomea[cç][aã]o|exonera[cç][aã]o|designa[cç][aã]o|"
-    r"aposentadoria|licen[cç]a|afastamento|promo[cç][aã]o|remo[cç][aã]o|"
-    r"servidor(?:a)?|funcion[aá]ri[oa]|protocolo|di[aá]rio|oficial|"
+    r"decreto(?:s)?|portaria(?:s)?|resolu[cç][aã]o|resolu[cç][oõ]es|lei(?:s)?|"
+    r"edital|editais|preg[aã]o|contrato(?:s)?|conv[eê]nio(?:s)?|"
+    r"licita[cç][aã]o|licita[cç][oõ]es|dispensa|inexigibilidade|"
+    r"homologa[cç][aã]o|nomea[cç][aã]o|nomea[cç][oõ]es|"
+    r"exonera[cç][aã]o|exonera[cç][oõ]es|designa[cç][aã]o|designa[cç][oõ]es|"
+    r"aposentadoria(?:s)?|licen[cç]a(?:s)?|afastamento|promo[cç][aã]o|"
+    r"remo[cç][aã]o|relota[cç][aã]o|lota[cç][aã]o|remanejamento|readapta[cç][aã]o|"
+    r"transfer[eê]ncia|concurso(?:s)?|posse|convoca[cç][aã]o|admiss[aã]o|"
+    r"demiss[aã]o|vac[aâ]ncia|desligamento|rescis[aã]o|"
+    r"est[aá]gio\s+probat[oó]rio|processo\s+seletivo|"
+    r"servidor(?:a|es|as)?|funcion[aá]ri[oa]s?|protocolo(?:s)?|processo(?:s)?|"
+    r"di[aá]rio|oficial|of[ií]cio(?:s)?|norma(?:s|tiva)?|regra(?:s)?|"
     r"bauru|prefeitura|secretaria|conselho|comiss[aã]o|c[aâ]mara|"
     r"munic[ií]pio|gabinete|procuradoria|autarquia|fundacao|funda[cç][aã]o|"
-    r"publica[cç][aã]o|dom\b|ato\s+oficial"
+    r"publica[cç][aã]o|publica[cç][oõ]es|dom|ato\s+oficial|"
+    r"sa[uú]de|cargo(?:s)?|matr[ií]cula(?:s)?|"
+    r"agentes?\s+comunit[aá]ri[oa]s?(?:\s+de\s+sa[uú]de)?|"
+    r"unidade\s+b[aá]sica|posto\s+de\s+sa[uú]de|"
+    r"santa\s+edwirges|sta\.?\s+edwirges|"
+    r"acs|ace|sms|ubs|usf|upa|esf|cta|caps|samu|dae|funprev|emdurb|"
+    r"seplan|sebes|semma|semel|seadmin|seobras|pmb|cms|rpps|sus|psf|nasf|b-?doc"
     r")\b",
     re.IGNORECASE,
 )
@@ -256,7 +270,11 @@ def _topic_leftovers(question: str) -> list[str]:
     return out
 
 
-def assess_query_guard(question: str) -> QueryGuardResult:
+def assess_query_guard(
+    question: str,
+    *,
+    has_history: bool = False,
+) -> QueryGuardResult:
     """Avalia a pergunta original do usuário (antes da reescrita)."""
     text = (question or "").strip()
     if not text:
@@ -279,6 +297,10 @@ def assess_query_guard(question: str) -> QueryGuardResult:
     # Temas fora do escopo (receita, marcas de comida, entretenimento…).
     if _OFFTOPIC_TOPIC_RE.search(norm) or _OFFTOPIC_TOPIC_RE.search(text):
         return _blocked_out_of_scope()
+
+    # Follow-up em conversa ativa (sem assunto off-topic) pode referenciar histórico.
+    if has_history:
+        return QueryGuardResult()
 
     # Pedido imperativo sem indício de ato oficial.
     if _TASK_REQUEST_RE.search(norm) or _TASK_REQUEST_RE.search(text):

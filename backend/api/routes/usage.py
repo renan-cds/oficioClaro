@@ -39,6 +39,13 @@ ALLOWED_EVENTS = frozenset(
         "feedback_open",
         "feedback_submit",
         "year_filter_change",
+        "chat_submit",
+        "chat_response",
+        "chat_followup",
+        "chat_reference_download",
+        "chat_reference_view",
+        "chat_new_thread",
+        "chat_error",
     }
 )
 

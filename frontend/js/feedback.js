@@ -68,17 +68,21 @@
     }
   }
 
+  function currentBrandName() {
+    return (window.OficioClaroBrandName || "Ofício Claro").trim();
+  }
+
   function panelHtml(displayName) {
     const who = displayName
       ? `<p class="feedback-who">Respondendo como <strong>${escapeHtml(displayName)}</strong></p>`
-      : `<p class="feedback-who feedback-who-warn">Informe seu nome acima da busca antes de enviar.</p>`;
+      : `<p class="feedback-who feedback-who-warn">Informe seu nome na página inicial antes de enviar.</p>`;
     return `
       <div class="feedback-inner">
         ${who}
         <p class="feedback-lead">Duas perguntas rápidas — resposta definitiva (1 vez).</p>
 
         <fieldset class="feedback-q" data-q="adopt_daily">
-          <legend>Você usaria o Ofício Claro no dia a dia de trabalho?</legend>
+          <legend data-feedback-brand-legend>Você usaria o ${escapeHtml(currentBrandName())} no dia a dia de trabalho?</legend>
           <div class="feedback-choices" role="group">
             <button type="button" class="feedback-choice" data-value="yes">Sim</button>
             <button type="button" class="feedback-choice" data-value="no">Não</button>
@@ -127,16 +131,16 @@
   }
 
   function focusPageName() {
-    const desktop = document.getElementById("visitor-name");
-    const mobile = document.getElementById("visitor-name-mobile");
-    const narrow = document.querySelector(".app-narrow");
-    const useMobile = narrow && getComputedStyle(narrow).display !== "none";
-    const el = useMobile && mobile ? mobile : desktop || mobile;
+    const el = document.getElementById("visitor-name");
     el?.focus();
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function refreshWho(panel) {
+    const legend = panel.querySelector("[data-feedback-brand-legend]");
+    if (legend) {
+      legend.textContent = `Você usaria o ${currentBrandName()} no dia a dia de trabalho?`;
+    }
     const who = panel.querySelector(".feedback-who");
     if (!who || panel.dataset.state === "done") return;
     const name = getStoredName();
@@ -145,7 +149,7 @@
       who.innerHTML = `Respondendo como <strong>${escapeHtml(name)}</strong>`;
     } else {
       who.classList.add("feedback-who-warn");
-      who.textContent = "Informe seu nome acima da busca antes de enviar.";
+      who.textContent = "Informe seu nome antes de enviar.";
     }
   }
 
@@ -362,7 +366,7 @@
   }
 
   function init() {
-    if (window.OficioClaroSearch?.preferStaticMode?.()) return;
+    if (window.OficioClaroChat?.preferStaticMode?.() || window.OficioClaroSearch?.preferStaticMode?.()) return;
 
     const fab = document.getElementById("feedback-open");
     const sheet = document.getElementById("feedback-sheet");
@@ -377,11 +381,16 @@
       return bindPanel(panel);
     });
 
-    // Atualiza o modal quando o nome da página muda.
     document.addEventListener("oficio:namechange", () => {
       apis.forEach((api) => {
         api.refreshWho?.();
         api.refreshSubmit?.();
+      });
+    });
+
+    document.addEventListener("oficio:brandchange", () => {
+      apis.forEach((api) => {
+        api.refreshWho?.();
       });
     });
 

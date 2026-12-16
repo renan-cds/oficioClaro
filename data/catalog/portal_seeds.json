@@ -60,6 +60,28 @@
       "notes": "Citado em erratas do DO; sem índice público único mapeado — exige varredura de links."
     },
     {
+      "id": "administracao_concursos",
+      "label": "Concursos públicos e processos seletivos (Administração)",
+      "area": "administracao",
+      "entry_urls": [
+        "https://www2.bauru.sp.gov.br/administracao/concursos.aspx"
+      ],
+      "file_hint": "Editais de abertura, homologação e convocações em .pdf",
+      "oficio_claro": "supplement",
+      "notes": "Complementa o DO para editais e listas de concursos (ex.: ACS, saúde)."
+    },
+    {
+      "id": "saude_portal",
+      "label": "Secretaria Municipal de Saúde (SMS Bauru)",
+      "area": "saude",
+      "entry_urls": [
+        "https://www2.bauru.sp.gov.br/saude/"
+      ],
+      "file_hint": "Comunicados, escalas, UBS/UPA/ESF e documentos em .pdf",
+      "oficio_claro": "supplement",
+      "notes": "Portal da SMS para buscas relacionadas a unidades e programas de saúde."
+    },
+    {
       "id": "arquivos_static",
       "label": "Árvore /arquivos/ (estático)",
       "area": "infra",
@@ -80,7 +102,9 @@
     "do_diario_oficial",
     "seplan_legislacoes",
     "financas_legislacoes",
-    "sist_juridico_arquivos2"
+    "sist_juridico_arquivos2",
+    "administracao_concursos",
+    "saude_portal"
   ],
   "delimitation_examples": {
     "tudo_do": ["do_diario_oficial"],
@@ -94,6 +118,11 @@
       "seplan_legislacoes",
       "financas_legislacoes",
       "sist_juridico_arquivos2"
+    ],
+    "tudo_concursos_saude": [
+      "do_diario_oficial",
+      "administracao_concursos",
+      "saude_portal"
     ]
   }
 }
