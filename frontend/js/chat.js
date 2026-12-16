@@ -560,7 +560,6 @@
       message,
       history: historyBefore,
       year,
-      use_pmb_live: true,
     };
 
     try {

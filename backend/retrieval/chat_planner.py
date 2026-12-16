@@ -316,7 +316,6 @@ def _build_sub_queries(
         val = re.sub(r"\s+", " ", (q or "").strip())
         if not val:
             return
-        key = (val.lower(), use_local, use_pmb)
         key_q = val.lower()
         if key_q in seen_q:
             return

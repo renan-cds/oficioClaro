@@ -419,12 +419,25 @@ def _extract_nearby_matriculas(text: str, entity_name: str) -> list[str]:
         idx = norm_text.find(norm_ent, start)
         if idx < 0:
             break
-        window = text[max(0, idx - 60) : min(len(text), idx + len(norm_ent) + 140)]
-        for m in MATRICULA_RE.finditer(window):
-            digits = re.sub(r"\D", "", m.group(1)).lstrip("0") or m.group(1)
+        end = idx + len(norm_ent)
+        after = text[end : min(len(text), end + 55)]
+        after_cut = re.split(r"[;\n]|\s+e\s+[A-ZÁÀÂÃÉÊÍÓÔÕÚÇ]", after, maxsplit=1)[0]
+        m_after = MATRICULA_RE.search(after_cut)
+        if m_after:
+            digits = re.sub(r"\D", "", m_after.group(1)).lstrip("0") or m_after.group(1)
             if digits and digits not in out:
                 out.append(digits)
-        start = idx + len(norm_ent)
+        else:
+            before = text[max(0, idx - 35) : idx]
+            before_parts = re.split(r"[;.\n]|\s+e\s+", before)
+            before_clause = before_parts[-1] if before_parts else before
+            matches_before = list(MATRICULA_RE.finditer(before_clause))
+            if matches_before:
+                m_before = matches_before[-1]
+                digits = re.sub(r"\D", "", m_before.group(1)).lstrip("0") or m_before.group(1)
+                if digits and digits not in out:
+                    out.append(digits)
+        start = end
     return out
 
 

@@ -227,13 +227,15 @@ def test_synthetic_acs_santa_edwirges_end_to_end_chat_api(
     assert doc_ids.index("dom_20210310_3380") < doc_ids.index("dom_20220415_3520")
     assert doc_ids.index("dom_20220415_3520") < doc_ids.index("dom_20240820_3870")
 
-    # Pré-reconciliação: Maria ativa, João exonerado, Cláudia só concurso
+    # Pré-reconciliação: Maria ativa, João exonerado, Cláudia só concurso (e matrículas sem vazamento)
     rec = body["reconciliation"]
-    active_names = {e["name"] for e in rec["active"]}
-    exited_names = {e["name"] for e in rec["exited"]}
+    active_by_name = {e["name"]: e for e in rec["active"]}
+    exited_by_name = {e["name"]: e for e in rec["exited"]}
     pending_names = {e["name"] for e in rec["pending"]}
-    assert "Maria da Silva" in active_names
-    assert "João Pereira" in exited_names
+    assert "Maria da Silva" in active_by_name
+    assert active_by_name["Maria da Silva"]["matriculas"] == ["45101"]
+    assert "João Pereira" in exited_by_name
+    assert exited_by_name["João Pereira"]["matriculas"] == ["45102"]
     assert "Cláudia Alves" in pending_names
 
     # Citações obrigatórias, aviso de cobertura e download_url em todas as referências
