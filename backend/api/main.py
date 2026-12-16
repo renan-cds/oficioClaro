@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
+from backend.api.routes.chat import router as chat_router
 from backend.api.routes.documents import router as documents_router
 from backend.api.routes.feedback import router as feedback_router
 from backend.api.routes.usage import router as usage_router
@@ -56,7 +57,7 @@ app = FastAPI(
         "Busca de atos do Diário Oficial do Município de Bauru com citação "
         "obrigatória ao PDF oficial. Custo operacional: R$ 0,00."
     ),
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
     docs_url="/docs" if _show_docs else None,
     redoc_url="/redoc" if _show_docs else None,
@@ -70,6 +71,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(chat_router)
 app.include_router(search_router)
 app.include_router(locate_router)
 app.include_router(documents_router)

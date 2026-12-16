@@ -56,10 +56,8 @@
 
   function syncNameInputs() {
     const value = getDisplayName();
-    ["visitor-name", "visitor-name-mobile"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el && el.value !== value) el.value = value;
-    });
+    const el = document.getElementById("visitor-name");
+    if (el && el.value !== value) el.value = value;
   }
 
   function clearNameRequiredHint() {
@@ -86,21 +84,15 @@
     }
   }
 
-  function resolveLiveName(layout) {
-    const mobile = document.getElementById("visitor-name-mobile");
-    const desktop = document.getElementById("visitor-name");
-    const narrow = document.querySelector(".app-narrow");
-    const useMobile =
-      layout === "mobile" ||
-      (narrow && getComputedStyle(narrow).display !== "none");
-    const el = useMobile && mobile ? mobile : desktop || mobile;
+  function resolveLiveName() {
+    const el = document.getElementById("visitor-name");
     const live = String(el?.value || getDisplayName() || "").trim();
     return { name: live, input: el };
   }
 
-  /** Persiste o nome se válido; se vazio, mostra aviso e bloqueia a busca. */
-  function requireNameForSearch(layout) {
-    const { name, input } = resolveLiveName(layout);
+  /** Persiste o nome se válido; se vazio, mostra aviso e bloqueia a consulta. */
+  function requireNameForSearch() {
+    const { name, input } = resolveLiveName();
     if (name.length >= 2) {
       setDisplayName(name);
       syncNameInputs();
@@ -112,27 +104,21 @@
   }
 
   function bindNameInputs() {
-    ["visitor-name", "visitor-name-mobile"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el || el.dataset.boundName === "1") return;
+    const el = document.getElementById("visitor-name");
+    if (el && el.dataset.boundName !== "1") {
       el.dataset.boundName = "1";
-      const mirrorRaw = () => {
-        const raw = el.value;
-        ["visitor-name", "visitor-name-mobile"].forEach((otherId) => {
-          const other = document.getElementById(otherId);
-          if (other && other !== el && other.value !== raw) other.value = raw;
-        });
-        if (String(raw || "").trim().length >= 2) clearNameRequiredHint();
+      const onInput = () => {
+        if (String(el.value || "").trim().length >= 2) clearNameRequiredHint();
       };
       const persist = () => {
         setDisplayName(el.value);
         syncNameInputs();
         if (getDisplayName().length >= 2) clearNameRequiredHint();
       };
-      el.addEventListener("input", mirrorRaw);
+      el.addEventListener("input", onInput);
       el.addEventListener("change", persist);
       el.addEventListener("blur", persist);
-    });
+    }
     syncNameInputs();
   }
 
@@ -155,8 +141,18 @@
     return getDisplayName().toLowerCase() === TESTER_NAME.toLowerCase();
   }
 
+  function isStaticDemo() {
+    if (window.OficioClaroChat?.preferStaticMode) {
+      return window.OficioClaroChat.preferStaticMode();
+    }
+    if (window.OficioClaroSearch?.preferStaticMode) {
+      return window.OficioClaroSearch.preferStaticMode();
+    }
+    return (window.location.hostname || "").endsWith("github.io");
+  }
+
   function enqueue(eventType, payload) {
-    if (window.OficioClaroSearch?.preferStaticMode?.()) return;
+    if (isStaticDemo()) return;
     queue.push({
       event_type: eventType,
       payload: payload || {},
@@ -214,14 +210,13 @@
   };
 
   function init() {
-    if (window.OficioClaroSearch?.preferStaticMode?.()) return;
+    if (isStaticDemo()) return;
     isTester(); // aplica ?tester=1
     bindNameInputs();
     enqueue("session_start", {
       referrer: document.referrer || "",
-      layout: document.documentElement.classList.contains("layout-app")
-        ? "desktop"
-        : "unknown",
+      layout: "unified_chat",
+      viewport_w: window.innerWidth || null,
     });
     window.addEventListener("pagehide", () => {
       flush();

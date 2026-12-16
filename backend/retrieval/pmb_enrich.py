@@ -12,6 +12,8 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from backend.api.safe_paths import safe_data_file, sanitize_document_id
 from backend.api.url_allowlist import is_allowed_pdf_url
+from backend.ingestion.pmb_proxy import build_pmb_client, pmb_proxy_config
+from backend.ingestion.pmb_search import extract_pdf_url_metadata
 from backend.paths import EXTRACTED_DIR, RAW_DIR
 from backend.retrieval.match_policy import (
     excerpt_from_text,
@@ -22,6 +24,18 @@ from backend.retrieval.match_policy import (
 
 logger = logging.getLogger(__name__)
 
+
+def _should_resolve_dns() -> bool:
+    if os.getenv("OFICIO_ALLOWLIST_SKIP_DNS", "").strip().lower() in (
+        "1",
+        "true",
+        "yes",
+    ):
+        return False
+    proxy_url, _ = pmb_proxy_config()
+    return not bool(proxy_url)
+
+
 def enrich_enabled() -> bool:
     return os.getenv("OFICIO_PMB_ENRICH", "1").strip().lower() not in (
         "0",
@@ -31,11 +45,19 @@ def enrich_enabled() -> bool:
 
 
 def enrich_download_enabled() -> bool:
-    """Baixa PDF oficial sob demanda se não estiver em data/raw (R$ 0, limite baixo)."""
+    """Baixa PDF oficial sob demanda (em memória por padrão) se não estiver em data/raw."""
     return os.getenv("OFICIO_PMB_ENRICH_DOWNLOAD", "1").strip().lower() not in (
         "0",
         "false",
         "no",
+    )
+
+
+def _persist_disk_enabled() -> bool:
+    return os.getenv("OFICIO_PMB_ENRICH_CACHE_DISK", "0").strip().lower() in (
+        "1",
+        "true",
+        "yes",
     )
 
 
@@ -62,14 +84,13 @@ def _load_extracted_pages(document_id: str) -> list[dict[str, Any]]:
     return list(data.get("pages") or [])
 
 
-def _fetch_allowed_pdf(url: str):
-    """GET https só em hosts allowlist; revalida cada redirect (anti-SSRF)."""
-    import httpx
-
+def _fetch_allowed_pdf(url: str, *, timeout: float = 30.0):
+    """GET https só em hosts allowlist via build_pmb_client(); revalida cada redirect (anti-SSRF)."""
     current = url.split("#")[0].split("?")[0]
-    with httpx.Client(timeout=90.0, follow_redirects=False) as client:
+    resolve_dns = _should_resolve_dns()
+    with build_pmb_client(timeout=timeout, follow_redirects=False) as client:
         for _ in range(5):
-            if not is_allowed_pdf_url(current):
+            if not is_allowed_pdf_url(current, resolve_dns=resolve_dns):
                 logger.warning("enrich blocked URL (allowlist/SSRF): %s", current)
                 return None
             resp = client.get(current)
@@ -84,6 +105,34 @@ def _fetch_allowed_pdf(url: str):
     return None
 
 
+def _fetch_pdf_bytes(
+    url: str,
+    *,
+    max_bytes: int = 25 * 1024 * 1024,
+    timeout: float = 30.0,
+) -> bytes | None:
+    if not enrich_download_enabled():
+        return None
+    clean = url.split("#")[0]
+    if not is_allowed_pdf_url(clean, resolve_dns=_should_resolve_dns()):
+        logger.warning("enrich skip download — URL fora da allowlist: %s", url)
+        return None
+    try:
+        resp = _fetch_allowed_pdf(clean, timeout=timeout)
+        if resp is None:
+            return None
+        content = resp.content or b""
+        if not content.startswith(b"%PDF"):
+            return None
+        if len(content) > max_bytes:
+            logger.warning("enrich PDF too large (%s bytes) for %s", len(content), url)
+            return None
+        return content
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("enrich download fail %s: %s", url, exc)
+        return None
+
+
 def _ensure_pdf(document_id: str, url: str) -> Path | None:
     doc_id = sanitize_document_id(document_id)
     pdf = safe_data_file(RAW_DIR, doc_id or "", ".pdf") if doc_id else None
@@ -91,32 +140,13 @@ def _ensure_pdf(document_id: str, url: str) -> Path | None:
         return None
     if pdf.is_file():
         return pdf
-    if not enrich_download_enabled():
+    content = _fetch_pdf_bytes(url)
+    if not content:
         return None
-    if not is_allowed_pdf_url(url.split("#")[0]):
-        logger.warning("enrich skip download — URL fora da allowlist: %s", url)
-        return None
-    try:
-        import httpx  # noqa: F401
-    except ImportError:
-        return None
-    try:
-        resp = _fetch_allowed_pdf(url)
-        if resp is None:
-            return None
-        if not resp.content.startswith(b"%PDF"):
-            return None
-        # Limite defensivo (~25 MiB) para não encher o volume.
-        if len(resp.content) > 25 * 1024 * 1024:
-            logger.warning("enrich PDF too large for %s", doc_id)
-            return None
-        RAW_DIR.mkdir(parents=True, exist_ok=True)
-        pdf.write_bytes(resp.content)
-        logger.info("enrich downloaded %s (%s bytes)", doc_id, len(resp.content))
-        return pdf
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("enrich download fail %s: %s", doc_id, exc)
-        return None
+    RAW_DIR.mkdir(parents=True, exist_ok=True)
+    pdf.write_bytes(content)
+    logger.info("enrich downloaded %s (%s bytes)", doc_id, len(content))
+    return pdf
 
 
 def _scan_pdf_pages(
@@ -131,20 +161,33 @@ def _scan_pdf_pages(
     pdf = safe_data_file(RAW_DIR, doc_id, ".pdf")
     if pdf is None:
         return []
-    if not pdf.is_file() and url:
-        pdf_path = _ensure_pdf(doc_id, url)
-        if not pdf_path:
-            return []
-        pdf = pdf_path
-    if not pdf.is_file():
-        return []
     try:
         import fitz
     except ImportError:
         return []
+
+    pdf_bytes: bytes | None = None
+    if not pdf.is_file():
+        if not url or not enrich_download_enabled():
+            return []
+        if _persist_disk_enabled():
+            disk_pdf = _ensure_pdf(doc_id, url)
+            if not disk_pdf:
+                return []
+            pdf = disk_pdf
+        else:
+            pdf_bytes = _fetch_pdf_bytes(url)
+            if not pdf_bytes:
+                return []
+
     pages: list[dict[str, Any]] = []
     try:
-        with fitz.open(pdf) as doc:
+        doc_ctx = (
+            fitz.open(stream=pdf_bytes, filetype="pdf")
+            if pdf_bytes is not None
+            else fitz.open(pdf)
+        )
+        with doc_ctx as doc:
             for index in range(min(doc.page_count, max_pages)):
                 text = doc.load_page(index).get_text("text") or ""
                 pages.append({"page_number": index + 1, "text": text})
@@ -173,7 +216,7 @@ def find_matching_page(
 
 def enrich_hit_from_local(query: str, hit: dict[str, Any]) -> dict[str, Any] | None:
     """
-    Se o trecho HTML não basta, tenta JSON extraído ou PDF em data/raw.
+    Se o trecho HTML não basta, tenta JSON extraído, PDF em data/raw ou leitura em memória via proxy.
     Retorna hit enriquecido ou None.
     """
     url = hit.get("source_url") or ""
@@ -190,10 +233,17 @@ def enrich_hit_from_local(query: str, hit: dict[str, Any]) -> dict[str, Any] | N
         return None
     text = page.get("text") or ""
     page_number = page.get("page_number")
+    meta = extract_pdf_url_metadata(url, label=hit.get("title") or "")
     enriched = dict(hit)
     enriched["excerpt"] = excerpt_from_text(text, query)
     enriched["page_number"] = page_number
     enriched["document_id"] = doc_id
+    if not enriched.get("publication_date") and meta["publication_date"]:
+        enriched["publication_date"] = meta["publication_date"]
+    if enriched.get("edition") is None and meta["edition"] is not None:
+        enriched["edition"] = meta["edition"]
+    if enriched.get("edition_label") is None and meta["edition_label"] is not None:
+        enriched["edition_label"] = meta["edition_label"]
     enriched["enriched"] = True
     enriched["enrichment_source"] = "local_mirror"
     enriched["match_score"] = score_hit(query, text)

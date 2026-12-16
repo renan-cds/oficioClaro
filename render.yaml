@@ -26,14 +26,18 @@ services:
         value: "0"
       - key: OFICIO_COOKIE_SECURE
         value: "1"
-      # Render roda fora do Brasil (oregon); www2.bauru.sp.gov.br bloqueia IPs externos
-      # e causaria timeout de 30s nas buscas se OFICIO_PMB_SEARCH ficasse ativo.
+      # Busca ao vivo no site da PMB roteada via proxy Vercel BR (gru1).
       - key: OFICIO_PMB_SEARCH
-        value: "0"
+        value: "1"
+      # Proxy BR (Vercel gru1) para alcançar www2.bauru.sp.gov.br a partir do Render (oregon).
+      - key: OFICIO_PMB_PROXY_URL
+        sync: false
+      - key: OFICIO_PMB_PROXY_TOKEN
+        sync: false
       # Opcional: URL pública para baixar oficio_claro.db (ou .db.gz) no startup
       # (ex.: asset de um GitHub Release, já que o plano Free não tem disco persistente).
       - key: OFICIO_DB_URL
         sync: false
-      # Opcional: chave Groq para reescrita/resumo assistido por IA.
+      # Opcional: chave Groq para planejamento, síntese temporal e resumo assistido por IA.
       - key: GROQ_API_KEY
         sync: false
